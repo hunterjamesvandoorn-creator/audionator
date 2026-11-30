@@ -375,7 +375,7 @@ CLIENT_HTML = """<!doctype html>
               </div>
             </div>
             <div class="section-heading">
-              <div><h2 id="video-title" class="video-title">Pick something from Up next</h2><div id="video-status" class="video-status">Videos stream over reliable UDP from your server.</div><div class="video-controls"><label>Quality<select id="video-quality" aria-label="Video quality" disabled><option value="auto">Auto</option></select></label><span id="video-traffic">Traffic: —</span></div></div>
+              <div><h2 id="video-title" class="video-title">Pick something from Library</h2><div id="video-status" class="video-status">Videos stream over reliable UDP from your server.</div><div class="video-controls"><label>Quality<select id="video-quality" aria-label="Video quality" disabled><option value="auto">Auto</option></select></label><span id="video-traffic">Traffic: —</span></div></div>
               <button id="close-video" class="button secondary" style="display:none">Close player</button>
             </div>
             <div class="download-graph">
@@ -390,7 +390,7 @@ CLIENT_HTML = """<!doctype html>
             </div>
           </section>
           <aside class="card up-next">
-            <div class="card-head"><h3>Up next</h3><span id="video-counts" class="counts">—</span></div>
+            <div class="card-head"><h3>Library</h3><span id="video-counts" class="counts">—</span></div>
             <div class="library-tools"><input id="video-search" class="search" type="search" placeholder="Search videos" aria-label="Search videos" disabled></div>
             <div id="video-list" class="media-list" aria-live="polite">
               <div class="empty-state"><strong>No videos loaded</strong>Connect to browse MP4s on the server.</div>
@@ -1001,7 +1001,7 @@ CLIENT_HTML = """<!doctype html>
       player.removeAttribute("src");
       player.load();
       $("video-placeholder").style.display = "grid";
-      $("video-title").textContent = "Pick something from Up next";
+      $("video-title").textContent = "Pick something from Library";
       $("video-status").textContent = "Videos stream over reliable UDP from your server.";
       setTransportEnabled(false);
       updateVideoTimeline();
