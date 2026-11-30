@@ -66,3 +66,5 @@ MP3 files transfer as numbered UDP chunks, retry missing chunks, and verify the 
 ## UI preview
 
 Run `python -m audionator.server` and open [http://127.0.0.1:8000](http://127.0.0.1:8000) to view the static browser preview.
+
+pleas fix me github
