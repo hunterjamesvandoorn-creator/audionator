@@ -687,6 +687,16 @@ class AudionatorAPI:
         self._set_message(message, is_error=True)
         return {"ok": False, "message": message}
 
+    def set_audio_volume(self, volume: float) -> dict[str, Any]:
+        try:
+            level = min(max(float(volume), 0.0), 1.0)
+            if not pygame.mixer.get_init():
+                pygame.mixer.init()
+            pygame.mixer.music.set_volume(level)
+            return {"ok": True}
+        except (pygame.error, ValueError, TypeError) as error:
+            return self._failure(f"Could not change audio volume: {error}")
+
 
 def _show_startup_error(message: str) -> None:
     root = tk.Tk()

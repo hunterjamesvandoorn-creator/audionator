@@ -201,6 +201,10 @@ CLIENT_HTML = """<!doctype html>
     .play-button { width: 33px; height: 33px; grid-row: 1 / span 2; border: 0; border-radius: 50%; background: var(--accent); color: #171912; font-size: 13px; font-weight: 850; }
     .timeline-row { display: flex; align-items: center; gap: 8px; }
     .timeline { width: 100%; margin: 0; accent-color: var(--accent); }
+    .volume-control { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+    .volume-control span { width: 13px; text-align: center; font-size: 11px; }
+    .volume-slider { width: 72px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+    .video-volume-slider { width: 64px; }
     .audio-time { min-width: 29px; color: var(--muted); text-align: center; font-size: 9px; }
     .dock-action { justify-self: end; }
     .status-line { min-height: 16px; margin-top: 10px; color: var(--muted); font-size: 10px; }
@@ -297,6 +301,7 @@ CLIENT_HTML = """<!doctype html>
                   <div id="video-hover-time" class="video-hover-time"></div>
                 </div>
                 <span id="video-time" class="video-time">0:00 / 0:00</span>
+                <label class="volume-control" title="Video volume"><span aria-hidden="true">🔊</span><input id="video-volume" class="volume-slider video-volume-slider" type="range" min="0" max="100" value="100" aria-label="Video volume"></label>
                 <button id="video-fullscreen" type="button" disabled aria-label="Fullscreen">⛶</button>
               </div>
             </div>
@@ -426,6 +431,7 @@ CLIENT_HTML = """<!doctype html>
           <span id="audio-elapsed" class="audio-time">0:00</span>
           <input id="audio-timeline" class="timeline" type="range" min="0" max="0" value="0" step="0.1" disabled aria-label="Audio position">
           <span id="audio-duration" class="audio-time">0:00</span>
+          <label class="volume-control" title="Audio volume"><span aria-hidden="true">🔊</span><input id="audio-volume" class="volume-slider" type="range" min="0" max="100" value="100" aria-label="Audio volume"></label>
         </div>
       </div>
       <div class="dock-action"><button id="open-folder" class="button secondary">Open received folder</button></div>
@@ -711,6 +717,12 @@ CLIENT_HTML = """<!doctype html>
       try { await window.pywebview.api.seek(Number(event.target.value)); }
       catch (error) { showStatus(`Could not seek: ${error.message || error}`, true); }
     });
+    $("audio-volume").addEventListener("input", async event => {
+      await apiReady;
+      const volume = Number(event.target.value) / 100;
+      try { await window.pywebview.api.set_audio_volume(volume); }
+      catch (error) { showStatus(`Could not change volume: ${error.message || error}`, true); }
+    });
     $("open-folder").addEventListener("click", async () => {
       await apiReady;
       try {
@@ -990,6 +1002,7 @@ CLIENT_HTML = """<!doctype html>
     }
 
     function showHoverTime(event, time) {
+     
       const rect = $("video-timeline").getBoundingClientRect();
       $("video-hover-time").style.left = `${event.clientX - rect.left}px`;
       $("video-hover-time").textContent = formatTime(time);
@@ -1046,6 +1059,9 @@ CLIENT_HTML = """<!doctype html>
 
     $("video-toggle").addEventListener("click", togglePlayback);
     $("video-player").addEventListener("click", togglePlayback);
+    $("video-volume").addEventListener("input", event => {
+      $("video-player").volume = Number(event.target.value) / 100;
+    });
     $("video-fullscreen").addEventListener("click", () => {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.querySelector(".video-stage").requestFullscreen().catch(() => {});
