@@ -17,7 +17,7 @@ On the Windows development computer, double-click `build-windows.bat` in this pr
 
 It builds two standalone apps in the project root:
 
-- `Audionator.exe` is the client. Copy it to a receiving computer and double-click it; that computer does not need Python installed. The app window and built-in video player use Microsoft Edge WebView2.
+- `Audionator.exe` is the client. Copy it to a receiving computer and double-click it; that computer does not need Python installed. The app window and built-in video player use Microsoft Edge WebView2. Settings includes the Mac-D easter egg and its bundled photo; choose an MP3 on that device for its music.
 - `AudionatorServer.exe` is the media server. Put it beside a `music` folder containing MP3 files and a `videos` folder containing MP4 files, then double-click it. Its console window stays open while the server is running; close that window to stop the server. Audio and video both use UDP port `5005`.
 
 The server computer does not need Python installed either. Windows Firewall may ask to allow the server; permit it on **Private networks only** for UDP port `5005`. The server and client should be used only on a trusted local network.
@@ -45,7 +45,7 @@ python -m pip install -r requirements.txt
    python -m audionator.client
    ```
 
-4. Enter the server computer's address (`127.0.0.1` only when client and server are on the same computer) and select **Connect**. The client remembers the last server on that device. Browse **Music** and play a track, or open **Videos** and choose a video to play inline in the same window. Video starts after a short buffer and continues receiving over UDP.
+4. Enter the server computer's address (`127.0.0.1` only when client and server are on the same computer) and select **Connect**. The client remembers the last server on that device. Browse **Music** and play a track, or open **Videos** and choose a video to play inline in the same window. Video starts after a short buffer and continues receiving over UDP. In **Settings**, the Mac-D button asks for two confirmations before revealing the bundled photo; choose an MP3 stored on the device to play the rave music. The music file itself is not bundled.
 
 Received MP3 tracks are saved to `received`. MP4 files remain on the server.
 

@@ -192,6 +192,19 @@ CLIENT_HTML = """<!doctype html>
     .settings-card h2 { margin: 0 0 9px; font-size: 13px; }
     .settings-card p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
     .settings-card .button { margin-top: 14px; }
+    .macd-card { grid-column: 1 / -1; border-color: #6b302d; }
+    .button.macd-button { margin-top: 14px; background: #c93636; color: #fff; }
+    .button.macd-button:hover { background: #e14848; }
+    .macd-warning { display: none; margin-top: 14px; color: #ffaaa3; font-size: 12px; font-weight: 750; }
+    .macd-warning.visible { display: block; }
+    .macd-reveal { display: grid; grid-template-columns: minmax(180px, 320px) minmax(200px, 1fr); align-items: center; gap: 18px; margin-top: 16px; }
+    .macd-reveal[hidden] { display: none; }
+    .macd-photo { display: block; width: 100%; max-height: 320px; object-fit: cover; border: 1px solid var(--border); border-radius: 12px; }
+    .macd-reveal h3 { margin: 0 0 7px; font-size: 16px; }
+    .macd-reveal p { margin: 0 0 13px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .macd-file { display: block; max-width: 100%; color: var(--muted); font-size: 10px; }
+    .macd-audio { display: block; width: 100%; margin-top: 12px; }
+    @media (max-width: 760px) { .macd-reveal { grid-template-columns: 1fr; } }
     .session-layout { display: grid; grid-template-columns: minmax(320px, 1.3fr) minmax(280px, .7fr); gap: 16px; max-width: 980px; }
     .session-player-card { padding: 16px; }
     .session-player-slot { min-height: 180px; }
@@ -474,6 +487,22 @@ CLIENT_HTML = """<!doctype html>
           <section class="card settings-card"><h2>Video playback</h2><p>Videos play inside this window using your system's WebView2 media support. The local player bridge is only available on this device.</p></section>
           <section class="card settings-card"><h2>Network</h2><p>Audionator uses UDP port 5005 on your local network. For your safety, use it only on a trusted network.</p></section>
           <section class="card settings-card"><h2>Developer mode</h2><p id="settings-developer">Off. Turn on to show developer tools for demos and stress tests.</p><button id="settings-developer-toggle" class="button secondary">Turn on developer mode</button><button id="settings-open-developer" class="button primary" hidden>Open developer tools</button></section>
+          <section class="card settings-card macd-card">
+            <h2>Mac-D</h2>
+            <p>A button with a couple of very clear warnings before it does anything.</p>
+            <button id="macd-button" class="button macd-button" type="button">Mac-D</button>
+            <div id="macd-warning" class="macd-warning" role="status">I warned you.</div>
+            <div id="macd-reveal" class="macd-reveal" hidden>
+              <img class="macd-photo" src="/MAC_D.jpg" alt="Mac-D">
+              <div>
+                <h3>The Mac-D</h3>
+                <p>Choose an MP3 you have saved locally to play the rave music. The track is played from your computer and is not included in the app download.</p>
+                <input id="macd-audio-file" class="macd-file" type="file" accept=".mp3,audio/mpeg">
+                <audio id="macd-audio" class="macd-audio" controls loop></audio>
+                <p id="macd-audio-status" class="help-text">Select your local rave track to start the music.</p>
+              </div>
+            </div>
+          </section>
         </div>
       </section>
 
@@ -900,6 +929,36 @@ CLIENT_HTML = """<!doctype html>
         const result = await window.pywebview.api.open_download_folder();
         if (!result.ok) showStatus(result.message, true);
       } catch (error) { showStatus(`Could not open folder: ${error.message || error}`, true); }
+    });
+    $("macd-button").addEventListener("click", () => {
+      if (!window.confirm("Are you sure?")) return;
+      if (!window.confirm("Are you absolutely positive you want to click this button?")) return;
+      const warning = $("macd-warning");
+      warning.classList.add("visible");
+      window.setTimeout(() => {
+        $("macd-reveal").hidden = false;
+        $("macd-reveal").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 900);
+    });
+    let macdAudioUrl = null;
+    $("macd-audio-file").addEventListener("change", event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".mp3")) {
+        $("macd-audio-status").textContent = "Choose an MP3 file.";
+        return;
+      }
+      if (macdAudioUrl) URL.revokeObjectURL(macdAudioUrl);
+      macdAudioUrl = URL.createObjectURL(file);
+      const audio = $("macd-audio");
+      audio.src = macdAudioUrl;
+      audio.load();
+      audio.play()
+        .then(() => { $("macd-audio-status").textContent = `Playing ${file.name}`; })
+        .catch(() => { $("macd-audio-status").textContent = `${file.name} is ready. Press Play to start the music.`; });
+    });
+    window.addEventListener("beforeunload", () => {
+      if (macdAudioUrl) URL.revokeObjectURL(macdAudioUrl);
     });
     $("settings-developer-toggle").addEventListener("click", async event => {
       await apiReady;
