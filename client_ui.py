@@ -3,6 +3,8 @@ CLIENT_HTML = """<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#091018">
+  <link rel="icon" type="image/png" href="/PERRRYYYY.png">
   <title>Audionator</title>
   <style>
     :root {
@@ -14,7 +16,8 @@ CLIENT_HTML = """<!doctype html>
       --raised: #22241f;
       --border: #30332d;
       --muted: #9a9d92;
-      --accent: #d3f36b;
+      --accent: #69e5e8;
+      --orange: #f48643;
       --danger: #f08a82;
     }
     * { box-sizing: border-box; }
@@ -32,10 +35,12 @@ CLIENT_HTML = """<!doctype html>
     }
     .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 31px; }
     .brand-mark {
-      width: 39px; height: 39px; display: grid; place-items: center;
-      border-radius: 12px; background: var(--accent); color: #171912;
-      font-size: 21px; font-weight: 850;
+      width: 42px; height: 42px; display: block;
+      border: 1px solid #69e5e855; border-radius: 11px;
+      overflow: hidden; background: #050a12;
+      box-shadow: 0 0 18px #69e5e818;
     }
+    .brand-mark img { width: 100%; height: 100%; display: block; object-fit: cover; }
     .brand-name { font-size: 18px; font-weight: 780; letter-spacing: -.5px; }
     .brand-caption { margin-top: 3px; color: var(--muted); font-size: 10px; }
     .nav-label { padding: 0 12px; margin: 0 0 8px; color: #74786d; font-size: 9px; font-weight: 800; letter-spacing: 1.1px; }
@@ -232,7 +237,7 @@ CLIENT_HTML = """<!doctype html>
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark">A</div>
+        <div class="brand-mark"><img src="/PERRRYYYY.png" alt="Audionator logo"></div>
         <div><div class="brand-name">Audionator</div><div class="brand-caption">YOUR SHARED SPACE</div></div>
       </div>
       <div class="nav-label">LIBRARY</div>

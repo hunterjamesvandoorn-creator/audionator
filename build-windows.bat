@@ -19,6 +19,8 @@ python -m PyInstaller ^
     --collect-all webview ^
     --collect-all pythonnet ^
     --collect-all clr_loader ^
+    --icon "%~dp0Audionator.ico" ^
+    --add-data "%~dp0PERRRYYYY.png;." ^
     --distpath "%~dp0dist" ^
     --workpath "%~dp0build\pyinstaller" ^
     --specpath "%~dp0build" ^
@@ -39,6 +41,7 @@ python -m PyInstaller ^
     --onefile ^
     --console ^
     --name AudionatorServer ^
+    --icon "%~dp0AudionatorServer.ico" ^
     --collect-all imageio_ffmpeg ^
     --distpath "%~dp0dist" ^
     --workpath "%~dp0build\pyinstaller-server" ^

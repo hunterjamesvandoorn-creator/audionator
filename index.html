@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10110f">
+  <link rel="icon" type="image/png" href="PERRRYYYY.png">
   <title>Audionator — Listen together</title>
   <style>
     :root {
@@ -14,9 +15,9 @@
       --line: #30332d;
       --muted: #92968b;
       --text: #f2f2e9;
-      --lime: #d3f36b;
-      --lime-dark: #a9ca46;
-      --orange: #f0a879;
+      --lime: #69e5e8;
+      --lime-dark: #26d3d8;
+      --orange: #f48643;
       font-family: Inter, "Segoe UI", Arial, sans-serif;
       font-synthesis: none;
       text-rendering: optimizeLegibility;
@@ -39,14 +40,16 @@
     }
     .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 34px; }
     .brand-mark {
-      display: grid;
-      width: 36px;
-      height: 36px;
-      place-items: center;
-      border-radius: 12px;
-      background: var(--lime);
-      color: #171912;
+      display: block;
+      width: 42px;
+      height: 42px;
+      overflow: hidden;
+      border: 1px solid #69e5e855;
+      border-radius: 11px;
+      background: #050a12;
+      box-shadow: 0 0 18px #69e5e818;
     }
+    .brand-mark img { width: 100%; height: 100%; display: block; object-fit: cover; }
     .brand-name { font-size: 16px; font-weight: 750; letter-spacing: -.5px; }
     .brand-name span { color: var(--lime); }
     .nav-label { padding: 0 12px 10px; color: #777b71; font-size: 10px; font-weight: 700; letter-spacing: 1.35px; text-transform: uppercase; }
@@ -234,7 +237,7 @@
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+          <img src="PERRRYYYY.png" alt="">
         </div>
         <div class="brand-name">audio<span>nator</span></div>
       </div>

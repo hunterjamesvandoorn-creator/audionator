@@ -5,6 +5,7 @@ import re
 import threading
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -59,6 +60,12 @@ class VideoRequestHandler(BaseHTTPRequestHandler):
         path = parts.path
         if path in {"/", "/player"}:
             self._send_bytes(200, CLIENT_HTML.encode("utf-8"), "text/html; charset=utf-8")
+        elif path == "/PERRRYYYY.png":
+            logo = Path(__file__).resolve().with_name("PERRRYYYY.png")
+            if logo.is_file():
+                self._send_bytes(200, logo.read_bytes(), "image/png")
+            else:
+                self._send_text(404, "Logo not found")
         elif path == "/video/manifest":
             self._serve_manifest()
         elif path.startswith(MEDIA_PREFIX_INIT):
