@@ -170,14 +170,14 @@ class StreamingStartTests(unittest.TestCase):
         self.api._maybe_start_stream()
         self.assertEqual(self.music.load.call_count, 1)
 
-    def test_short_track_waits_for_full_download_before_starting(self) -> None:
+    def test_short_track_starts_after_only_the_small_start_buffer(self) -> None:
         self.mp3.return_value.info.length = 300.0
         self.download.available = 100
 
         self.api._maybe_start_stream()
 
-        self.music.load.assert_not_called()
-        self.assertIsNone(self.api.streaming_transfer_id)
+        self.assertEqual(self.music.load.call_count, 1)
+        self.assertIsInstance(self.music.load.call_args.args[0], StreamingAudioFile)
 
     def test_resume_waits_for_the_bytes_at_the_saved_offset(self) -> None:
         self.api.playback_positions["track.mp3"] = 900.0

@@ -142,6 +142,7 @@ CLIENT_HTML = """<!doctype html>
     .traffic-actions { display: flex; gap: 10px; }
     #congestion-slider { width: 100%; margin-top: 8px; }
     .video-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; align-items: start; gap: 16px; }
+    .video-layout.session-member { grid-template-columns: minmax(320px, 560px) minmax(220px, 285px); max-width: 860px; }
     .video-main, .up-next { min-width: 0; }
     .video-stage { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: 13px; background: #050605; aspect-ratio: 16 / 9; }
     .video-stage video { display: block; width: 100%; height: 100%; object-fit: contain; background: #050605; }
@@ -720,9 +721,14 @@ CLIENT_HTML = """<!doctype html>
         $("close-video").style.display = current.video.active ? "" : "none";
         $("audio-title").textContent = current.audio.name || "Nothing playing";
         $("audio-subtitle").textContent = current.audio.subtitle;
-        $("audio-toggle").disabled = !current.audio.ready;
+        const sessionLocked = Boolean(session.code && !session.is_host);
+        $("audio-toggle").disabled = !current.audio.ready || sessionLocked;
         $("audio-toggle").textContent = current.audio.playing ? "Ⅱ" : "▶";
-        $("audio-timeline").disabled = !current.audio.seekable;
+        $("audio-timeline").disabled = !current.audio.seekable || sessionLocked;
+        $("video-toggle").disabled = sessionLocked;
+        $("video-timeline").setAttribute("aria-disabled", String(sessionLocked));
+        $("video-quality").disabled = sessionLocked;
+        document.querySelector(".video-layout").classList.toggle("session-member", sessionLocked);
         $("audio-timeline").max = String(current.audio.duration || 0);
         $("audio-timeline").value = String(current.audio.position || 0);
         $("audio-elapsed").textContent = formatTime(current.audio.position);

@@ -31,8 +31,7 @@ from video_stream import VideoHTTPServer
 
 RESUME_END_MARGIN_SECONDS = 5.0
 POSITION_SAVE_INTERVAL_SECONDS = 5.0
-AUDIO_START_BUFFER_BYTES = 256 * 1024
-SHORT_AUDIO_DURATION_SECONDS = 10 * 60
+AUDIO_START_BUFFER_BYTES = 64 * 1024
 
 
 def _format_time(seconds: float) -> str:
@@ -95,6 +94,9 @@ class AudionatorAPI:
         self.connection_warning: str | None = None
         self.session_code: str | None = None
         self.session_members = 0
+        self.session_is_host = False
+        self.session_playback: dict[str, Any] = {"media": None, "name": None, "playing": False, "position": 0.0}
+        self._applying_session_playback = False
         self.active_transfer_id: str | None = None
         self.active_transfer_type: str | None = None
         self.active_transfer_name = ""
@@ -163,6 +165,36 @@ class AudionatorAPI:
     def leave_session(self) -> dict[str, Any]:
         return self._session_request(self.receiver.leave_session)
 
+    def _send_session_playback(self, playback: dict[str, Any]) -> None:
+        if not self.session_code or not self.session_is_host:
+            return
+        try:
+            self.receiver.session_control(playback)
+            self.session_playback = playback
+        except (OSError, RuntimeError):
+            pass
+
+    def _apply_session_playback(self, playback: dict[str, Any]) -> None:
+        if self.session_is_host:
+            return
+        self.session_playback = playback
+        media = playback.get("media")
+        name = playback.get("name")
+        if media == "audio" and isinstance(name, str) and name:
+            if self.active_transfer_name != name:
+                self._applying_session_playback = True
+                try:
+                    self.receive_audio(name)
+                finally:
+                    self._applying_session_playback = False
+        elif media == "video" and isinstance(name, str) and name:
+            if not self.video_session or self.video_session.name != name:
+                self._applying_session_playback = True
+                try:
+                    self.play_video(name)
+                finally:
+                    self._applying_session_playback = False
+
     def _session_request(self, request: Callable[[], None]) -> dict[str, Any]:
         if not self.connected or not self.receiver.is_running:
             return self._failure("Connect to a server before using sessions.")
@@ -173,6 +205,8 @@ class AudionatorAPI:
         return {"ok": True}
 
     def receive_audio(self, name: str) -> dict[str, Any]:
+        if self.session_code and not self.session_is_host and not self._applying_session_playback:
+            return self._failure("Only the session host can choose audio.")
         if not self.connected or not self.receiver.is_running:
             return self._failure("Connect to a server before playing audio.")
         if self.active_transfer_id:
@@ -186,11 +220,14 @@ class AudionatorAPI:
         self.active_transfer_type = "audio"
         self.active_transfer_name = name
         self.transfer_percent = 0
+        self._send_session_playback({"media": "audio", "name": name, "playing": True, "position": 0.0})
         self.message = f"Receiving {name}…"
         self.error = False
         return {"ok": True}
 
     def play_video(self, name: str) -> dict[str, Any]:
+        if self.session_code and not self.session_is_host and not self._applying_session_playback:
+            return self._failure("Only the session host can choose video.")
         if not self.connected_server or not self.connected:
             return self._failure("Connect to the server before opening a video.")
         if self.current_path and not self.is_paused:
@@ -212,6 +249,7 @@ class AudionatorAPI:
         session.start()
         self.video_session = session
         self.video_server.set_video_session(session)
+        self._send_session_playback({"media": "video", "name": name, "playing": True, "position": 0.0})
         self.video_status = ""
         self.message = f"Opening {name} in the built-in player…"
         self.error = False
@@ -235,6 +273,8 @@ class AudionatorAPI:
         return {"ok": True}
 
     def toggle_audio(self) -> dict[str, Any]:
+        if self.session_code and not self.session_is_host:
+            return self._failure("Only the session host can control playback.")
         if not self.current_path:
             return {"ok": False}
         try:
@@ -254,12 +294,15 @@ class AudionatorAPI:
                 self.playback_started_at = None
                 self.is_paused = True
                 self._remember_position()
+            self._send_session_playback({"media": "audio", "name": self.current_name or self.active_transfer_name, "playing": not self.is_paused, "position": self._current_position()})
             return {"ok": True}
         except pygame.error as error:
             self._set_message(f"Playback control failed: {error}", is_error=True)
             return {"ok": False, "message": str(error)}
 
     def seek(self, position: float) -> dict[str, Any]:
+        if self.session_code and not self.session_is_host:
+            return self._failure("Only the session host can seek playback.")
         if not self.current_path or self.track_duration <= 0:
             return {"ok": False}
         position = min(max(float(position), 0.0), self.track_duration)
@@ -279,6 +322,7 @@ class AudionatorAPI:
                     self.playback_started_at = time.monotonic()
             self.playback_offset = position
             self._remember_position()
+            self._send_session_playback({"media": "audio", "name": self.current_name or self.active_transfer_name, "playing": not self.is_paused, "position": position})
             return {"ok": True}
         except pygame.error as error:
             self._set_message(f"Could not seek to that position: {error}", is_error=True)
@@ -390,7 +434,7 @@ class AudionatorAPI:
                 "status": self.video_status,
                 "session": self.video_session.describe() if self.video_session else None,
             },
-            "session": {"code": self.session_code if self.connected else None, "members": self.session_members},
+            "session": {"code": self.session_code if self.connected else None, "members": self.session_members, "is_host": self.session_is_host, "playback": self.session_playback},
             "developer_mode": self.developer_mode,
             "traffic": self.traffic.status() if self.traffic else None,
             "congestion": {"percent": self.congestion_percent, "link_bps": SIMULATED_LINK_BPS},
@@ -501,10 +545,19 @@ class AudionatorAPI:
         elif event == "session":
             self.session_code = str(payload["code"])
             self.session_members = int(payload["members"])
+            self.session_is_host = bool(payload.get("is_host", False))
+            if isinstance(payload.get("playback"), dict):
+                self.session_playback = payload["playback"]
             self._set_message(f"In session {self.session_code}. Share this code so others can join.")
+        elif event == "session_playback":
+            playback = payload.get("playback")
+            if isinstance(playback, dict):
+                self._apply_session_playback(playback)
         elif event == "left":
             self.session_code = None
             self.session_members = 0
+            self.session_is_host = False
+            self.session_playback = {"media": None, "name": None, "playing": False, "position": 0.0}
             self._set_message("Left the session.")
         elif event == "status":
             if not self.connected:
@@ -514,6 +567,8 @@ class AudionatorAPI:
                 self.connected = False
                 self.session_code = None
                 self.session_members = 0
+                self.session_is_host = False
+                self.session_playback = {"media": None, "name": None, "playing": False, "position": 0.0}
                 self._lost_connection = True
                 self._set_message(payload["message"], is_error=True)
         elif event == "connection_restored":
@@ -614,8 +669,6 @@ class AudionatorAPI:
         if self._stream_probe is None or self._stream_probe[0] != transfer_id:
             self._stream_probe = (transfer_id, self._probe_duration(snapshot.path))
         duration = self._stream_probe[1]
-        if 0 < duration <= SHORT_AUDIO_DURATION_SECONDS:
-            return
         name = self.active_transfer_name
         resume_at = self._resume_position(name, duration)
         if resume_at > 0 and not self._has_downloaded_through(tid, resume_at, duration, snapshot.size):

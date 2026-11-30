@@ -155,6 +155,9 @@ class AudioReceiver:
     def leave_session(self) -> None:
         self._send_control({"command": "LEAVE_SESSION"}, failure_message="Server did not confirm leaving the session.")
 
+    def session_control(self, playback: dict[str, Any]) -> None:
+        self._send_control({"command": "SESSION_CONTROL", "playback": playback}, failure_message="Server did not accept the session playback update.")
+
     def request_file(self, name: str) -> bytes:
         if not self._thread or not self._thread.is_alive():
             raise RuntimeError("Connect to an audio server first.")
@@ -454,7 +457,9 @@ class AudioReceiver:
             elif response_type == "START":
                 self._start_transfer(transfer_id, message)
             elif response_type == "SESSION":
-                self.events.put(("session", {"code": message["code"], "members": message["members"]}))
+                self.events.put(("session", {"code": message["code"], "members": message["members"], "is_host": message.get("is_host", False), "playback": message.get("playback")}))
+            elif response_type == "SESSION_PLAYBACK":
+                self.events.put(("session_playback", {"playback": message.get("playback", {})}))
             elif response_type == "LEFT":
                 self.events.put(("left", {}))
             elif response_type == "MANIFEST":

@@ -53,6 +53,8 @@ class SessionRegistry:
         self._lock = threading.Lock()
         self._members: dict[str, dict[tuple[str, int], float]] = {}
         self._session_of: dict[tuple[str, int], str] = {}
+        self._hosts: dict[str, tuple[str, int]] = {}
+        self._playback: dict[str, dict[str, Any]] = {}
 
     def create(self, client: tuple[str, int], now: float) -> tuple[str, int]:
         with self._lock:
@@ -60,6 +62,8 @@ class SessionRegistry:
             self._leave(client)
             code = self._new_code()
             self._members[code] = {}
+            self._hosts[code] = client
+            self._playback[code] = {"media": None, "name": None, "playing": False, "position": 0.0}
             self._join(client, code, now)
             return code, 1
 
@@ -78,7 +82,40 @@ class SessionRegistry:
     def leave(self, client: tuple[str, int], now: float) -> None:
         with self._lock:
             self._prune(now)
-            self._leave(client)
+            code = self._session_of.get(client)
+            if code is not None and self._hosts.get(code) == client:
+                self._leave(client)
+                remaining = self._members.get(code, {})
+                if remaining:
+                    self._hosts[code] = next(iter(remaining))
+            else:
+                self._leave(client)
+
+    def is_host(self, client: tuple[str, int]) -> bool:
+        with self._lock:
+            code = self._session_of.get(client)
+            return code is not None and self._hosts.get(code) == client
+
+    def members(self, client: tuple[str, int]) -> list[tuple[str, int]]:
+        with self._lock:
+            code = self._session_of.get(client)
+            if code is None:
+                return []
+            return list(self._members.get(code, {}).keys())
+
+    def host_playback(self, client: tuple[str, int], payload: dict[str, Any]) -> dict[str, Any] | None:
+        with self._lock:
+            code = self._session_of.get(client)
+            if code is None or self._hosts.get(code) != client:
+                return None
+            state = dict(payload)
+            self._playback[code] = state
+            return state
+
+    def playback_for(self, client: tuple[str, int]) -> dict[str, Any] | None:
+        with self._lock:
+            code = self._session_of.get(client)
+            return dict(self._playback[code]) if code is not None and code in self._playback else None
 
     def touch(self, client: tuple[str, int], now: float) -> None:
         with self._lock:
@@ -98,6 +135,8 @@ class SessionRegistry:
         members.pop(client, None)
         if not members:
             del self._members[code]
+            self._hosts.pop(code, None)
+            self._playback.pop(code, None)
 
     def _prune(self, now: float) -> None:
         for client, code in list(self._session_of.items()):
@@ -253,17 +292,27 @@ class AudioUDPHandler(socketserver.BaseRequestHandler):
             )
         elif command == "CREATE_SESSION":
             code, members = self.server.sessions.create(client_address, time.monotonic())
-            self._send_control(client_address, transfer_id, {"type": "SESSION", "code": code, "members": members})
+            self._send_control(client_address, transfer_id, {"type": "SESSION", "code": code, "members": members, "is_host": True, "playback": self.server.sessions.playback_for(client_address)})
         elif command == "JOIN_SESSION":
             joined = self.server.sessions.join(client_address, message.get("code"), time.monotonic())
             if joined is None:
                 self._send_control(client_address, transfer_id, {"type": "ERROR", "message": "No session has that code."})
             else:
                 code, members = joined
-                self._send_control(client_address, transfer_id, {"type": "SESSION", "code": code, "members": members})
+                self._send_control(client_address, transfer_id, {"type": "SESSION", "code": code, "members": members, "is_host": self.server.sessions.is_host(client_address), "playback": self.server.sessions.playback_for(client_address)})
         elif command == "LEAVE_SESSION":
             self.server.sessions.leave(client_address, time.monotonic())
             self._send_control(client_address, transfer_id, {"type": "LEFT"})
+        elif command == "SESSION_CONTROL":
+            playback = message.get("playback")
+            state = self.server.sessions.host_playback(client_address, playback) if isinstance(playback, dict) else None
+            if state is None:
+                self._send_control(client_address, transfer_id, {"type": "ERROR", "message": "Only the session host can control playback."})
+            else:
+                self._send_control(client_address, transfer_id, {"type": "SESSION_CONTROLLED", "playback": state})
+                for member in self.server.sessions.members(client_address):
+                    if member != client_address:
+                        self._send_control(member, uuid.uuid4().bytes, {"type": "SESSION_PLAYBACK", "playback": state})
         elif command == "CONNECT":
             self._send_control(client_address, transfer_id, {"type": "ACCEPT"})
         elif command == "GET":
