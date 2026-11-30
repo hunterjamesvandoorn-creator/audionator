@@ -6,7 +6,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
-from receiver import AudioReceiver
+from audionator.receiver import AudioReceiver
 
 AUTO = "auto"
 INIT_INDEX = -1

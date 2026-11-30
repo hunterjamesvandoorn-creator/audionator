@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from client import AudionatorAPI
+from audionator.client import AudionatorAPI
 
 
 class PlaybackProgressTests(unittest.TestCase):
@@ -18,9 +18,9 @@ class PlaybackProgressTests(unittest.TestCase):
         self.settings_path = self.root / "settings.json"
         self.track = self.root / "track.mp3"
         self.track.write_bytes(b"audio")
-        mp3 = self._patch("client.MP3")
+        mp3 = self._patch("audionator.client.MP3")
         mp3.return_value.info.length = 180.0
-        self.mixer = self._patch("client.pygame.mixer")
+        self.mixer = self._patch("audionator.client.pygame.mixer")
         self.music = self.mixer.music
         self.music.get_busy.return_value = True
 

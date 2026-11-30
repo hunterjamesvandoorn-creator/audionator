@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from client_ui import CLIENT_HTML
+from audionator.client_ui import CLIENT_HTML
 
 
 class BufferIndicatorMarkupTests(unittest.TestCase):

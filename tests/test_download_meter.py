@@ -1,6 +1,6 @@
 import unittest
 
-from download_meter import RETAIN_SECONDS, DownloadMeter
+from audionator.download_meter import RETAIN_SECONDS, DownloadMeter
 
 
 class FakeClock:

@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from server import run_udp_server
+from audionator.server import run_udp_server
 
 
 def default_music_directory() -> Path:

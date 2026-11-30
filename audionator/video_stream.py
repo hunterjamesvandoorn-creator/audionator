@@ -3,14 +3,15 @@ from __future__ import annotations
 import json
 import re
 import threading
+import sys
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from client_ui import CLIENT_HTML
-from video_session import AdaptiveVideoSession
+from audionator.client_ui import CLIENT_HTML
+from audionator.video_session import AdaptiveVideoSession
 
 
 MEDIA_PREFIX_INIT = "/video/init/"
@@ -61,7 +62,8 @@ class VideoRequestHandler(BaseHTTPRequestHandler):
         if path in {"/", "/player"}:
             self._send_bytes(200, CLIENT_HTML.encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/PERRRYYYY.png":
-            logo = Path(__file__).resolve().with_name("PERRRYYYY.png")
+            base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+            logo = base / "assets" / "PERRRYYYY.png"
             if logo.is_file():
                 self._send_bytes(200, logo.read_bytes(), "image/png")
             else:

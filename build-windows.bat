@@ -19,18 +19,18 @@ python -m PyInstaller ^
     --collect-all webview ^
     --collect-all pythonnet ^
     --collect-all clr_loader ^
-    --icon "%~dp0Audionator.ico" ^
-    --add-data "%~dp0PERRRYYYY.png;." ^
-    --distpath "%~dp0dist" ^
+    --icon "%~dp0assets\Audionator.ico" ^
+    --add-data "%~dp0assets\PERRRYYYY.png;assets" ^
+    --distpath "%~dp0" ^
     --workpath "%~dp0build\pyinstaller" ^
     --specpath "%~dp0build" ^
-    client.py
+    audionator\client.py
 if errorlevel 1 (
     echo Failed to build Audionator.exe.
     exit /b 1
 )
 
-if not exist "%~dp0dist\Audionator.exe" (
+if not exist "%~dp0Audionator.exe" (
     echo Client build completed without creating Audionator.exe.
     exit /b 1
 )
@@ -41,18 +41,18 @@ python -m PyInstaller ^
     --onefile ^
     --console ^
     --name AudionatorServer ^
-    --icon "%~dp0AudionatorServer.ico" ^
+    --icon "%~dp0assets\AudionatorServer.ico" ^
     --collect-all imageio_ffmpeg ^
-    --distpath "%~dp0dist" ^
+    --distpath "%~dp0" ^
     --workpath "%~dp0build\pyinstaller-server" ^
     --specpath "%~dp0build" ^
-    server_app.py
+    audionator\server_app.py
 if errorlevel 1 (
     echo Failed to build AudionatorServer.exe.
     exit /b 1
 )
 
-if not exist "%~dp0dist\AudionatorServer.exe" (
+if not exist "%~dp0AudionatorServer.exe" (
     echo Server build completed without creating AudionatorServer.exe.
     exit /b 1
 )

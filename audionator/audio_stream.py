@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from typing import Protocol
 
-from receiver import TransferSnapshot
+from audionator.receiver import TransferSnapshot
 
 STREAM_WAIT_SECONDS = 30.0
 MAX_READ_ATTEMPTS = 3

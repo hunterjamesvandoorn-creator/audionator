@@ -7,8 +7,8 @@ import time
 import unittest
 from pathlib import Path
 
-from receiver import AudioReceiver
-from server import AudioUDPServer
+from audionator.receiver import AudioReceiver
+from audionator.server import AudioUDPServer
 
 
 def _wait_for(receiver: AudioReceiver, names: tuple[str, ...], timeout: float = 10.0) -> tuple[str, dict]:

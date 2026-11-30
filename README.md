@@ -15,7 +15,7 @@ The standalone Windows `.exe` files bundle Python and the application packages, 
 
 On the Windows development computer, double-click `build-windows.bat` in this project folder:
 
-It builds two standalone apps in `dist`:
+It builds two standalone apps in the project root:
 
 - `Audionator.exe` is the client. Copy it to a receiving computer and double-click it; that computer does not need Python installed. The app window and built-in video player use Microsoft Edge WebView2.
 - `AudionatorServer.exe` is the media server. Put it beside a `music` folder containing MP3 files and a `videos` folder containing MP4 files, then double-click it. Its console window stays open while the server is running; close that window to stop the server. Audio and video both use UDP port `5005`.
@@ -36,13 +36,13 @@ python -m pip install -r requirements.txt
 2. Start the server:
 
    ```powershell
-   python server.py --udp --library .\music --video-library .\videos
+   python -m audionator.server --udp --library .\music --video-library .\videos
    ```
 
 3. In a second terminal, start the receiving client:
 
    ```powershell
-   python client.py
+   python -m audionator.client
    ```
 
 4. Enter the server computer's address (`127.0.0.1` only when client and server are on the same computer) and select **Connect**. The client remembers the last server on that device. Browse **Music** and play a track, or open **Videos** and choose a video to play inline in the same window. Video starts after a short buffer and continues receiving over UDP.
@@ -65,4 +65,4 @@ MP3 files transfer as numbered UDP chunks, retry missing chunks, and verify the 
 
 ## UI preview
 
-Run `python server.py` and open [http://127.0.0.1:8000](http://127.0.0.1:8000) to view the static browser preview.
+Run `python -m audionator.server` and open [http://127.0.0.1:8000](http://127.0.0.1:8000) to view the static browser preview.

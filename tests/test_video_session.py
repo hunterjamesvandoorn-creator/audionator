@@ -3,7 +3,7 @@ import time
 import unittest
 from pathlib import Path
 
-from video_session import AUTO, AdaptiveVideoSession, QualityPolicy, TRAFFIC_WINDOW_SECONDS
+from audionator.video_session import AUTO, AdaptiveVideoSession, QualityPolicy, TRAFFIC_WINDOW_SECONDS
 
 LEVELS = [
     {"id": "720p", "height": 720, "bandwidth": 3_096_000},

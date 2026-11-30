@@ -7,8 +7,8 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 
-from server import AudioUDPServer
-from traffic_simulator import TrafficSimulator
+from audionator.server import AudioUDPServer
+from audionator.traffic_simulator import TrafficSimulator
 
 
 def _wait_until(condition: Callable[[], bool], timeout: float = 20.0) -> bool:

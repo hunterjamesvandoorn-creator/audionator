@@ -9,9 +9,9 @@ import uuid
 from pathlib import Path
 from unittest import mock
 
-from audio_stream import StreamingAudioFile
-from client import AudionatorAPI
-from receiver import AudioReceiver, TransferSnapshot
+from audionator.audio_stream import StreamingAudioFile
+from audionator.client import AudionatorAPI
+from audionator.receiver import AudioReceiver, TransferSnapshot
 
 PAYLOAD = bytes(i % 256 for i in range(1000))
 TRANSFER_ID = uuid.UUID(int=0xABCDEF).bytes
@@ -142,10 +142,10 @@ class StreamingStartTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.track = self.root / "track.part"
         self.track.write_bytes(PAYLOAD)
-        self.mp3 = self._patch("client.MP3")
+        self.mp3 = self._patch("audionator.client.MP3")
         self.mp3.return_value.info.length = 1800.0
-        self.music = self._patch("client.pygame.mixer").music
-        self._patch("client.AUDIO_START_BUFFER_BYTES", 100)
+        self.music = self._patch("audionator.client.pygame.mixer").music
+        self._patch("audionator.client.AUDIO_START_BUFFER_BYTES", 100)
         self.download = FakeDownload(self.track, len(PAYLOAD))
         self.api = AudionatorAPI(self.root, mock.Mock(), self.root / "settings.json")
         self.api.receiver = self.download

@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from receiver import AudioReceiver
+from audionator.receiver import AudioReceiver
 
 MAX_SIMULATED_CLIENTS = 50
 ACCEPT_TIMEOUT_SECONDS = 8.0

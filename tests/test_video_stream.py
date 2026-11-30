@@ -13,8 +13,8 @@ from urllib.request import urlopen
 import imageio_ffmpeg
 
 from client import AudionatorAPI
-from server import AudioUDPServer
-from video_stream import VideoHTTPServer
+from audionator.server import AudioUDPServer
+from audionator.video_stream import VideoHTTPServer
 
 
 def wait_for_manifest(base_url: str, timeout: float) -> dict:
