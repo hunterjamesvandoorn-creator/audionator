@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -65,6 +66,16 @@ class PlaybackProgressTests(unittest.TestCase):
 
         self.assertNotIn("track.mp3", api.playback_positions)
         self.assertEqual(self._new_api().playback_positions, {})
+
+    def test_connection_history_window_validation_and_output(self) -> None:
+        api = self._new_api()
+        api.connection_history.append((time.monotonic(), 24.0, 42.0, 0.2, 3.5))
+
+        self.assertFalse(api.get_connection_history(0)["ok"])
+        self.assertFalse(api.get_connection_history(3601)["ok"])
+        result = api.get_connection_history(60)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["points"][0]["average_latency"], 24.0)
 
     def test_invalid_saved_positions_are_ignored(self) -> None:
         self.settings_path.write_text(

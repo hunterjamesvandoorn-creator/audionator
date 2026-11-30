@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import tkinter as tk
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from tkinter import messagebox
@@ -31,6 +32,7 @@ from video_stream import VideoHTTPServer
 RESUME_END_MARGIN_SECONDS = 5.0
 POSITION_SAVE_INTERVAL_SECONDS = 5.0
 AUDIO_START_BUFFER_BYTES = 256 * 1024
+SHORT_AUDIO_DURATION_SECONDS = 10 * 60
 
 
 def _format_time(seconds: float) -> str:
@@ -47,6 +49,7 @@ class AudionatorAPI:
     ) -> None:
         self.download_directory = download_directory
         self.download_meter = DownloadMeter()
+        self.connection_history: deque[tuple[float, float | None, float | None, float | None, float]] = deque(maxlen=7200)
         self.receiver = AudioReceiver(download_directory, self.download_meter)
         self.video_server = video_server
         local_app_data = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
@@ -307,8 +310,37 @@ class AudionatorAPI:
             return self._failure("Choose a window between 1 second and 1 hour.")
         return {"ok": True, "points": self.download_meter.history(window_seconds)}
 
+    def get_connection_history(self, window_seconds: Any) -> dict[str, Any]:
+        if type(window_seconds) not in (int, float) or not 1 <= window_seconds <= RETAIN_SECONDS:
+            return self._failure("Choose a window between 1 second and 1 hour.")
+        now = time.monotonic()
+        cutoff = now - float(window_seconds)
+        points = [
+            {
+                "seconds_ago": round(max(0.0, now - timestamp), 1),
+                "average_latency": average_latency,
+                "maximum_latency": maximum_latency,
+                "packet_loss": packet_loss,
+                "download_mbps": download_mbps,
+            }
+            for timestamp, average_latency, maximum_latency, packet_loss, download_mbps in self.connection_history
+            if timestamp >= cutoff
+        ]
+        return {"ok": True, "points": points}
+
     def get_state(self) -> dict[str, Any]:
         self.download_meter.sample()
+        latency = self.receiver.latency_summary()
+        loss = self._packet_loss()
+        download = self.download_meter.history(1)
+        download_mbps = download[-1][1] if download else 0.0
+        self.connection_history.append((
+            time.monotonic(),
+            latency["average_ms"],
+            latency["max_ms"],
+            loss["percent"],
+            download_mbps,
+        ))
         self._process_receiver_events(self.receiver, is_video=False)
         if self.video_session:
             self._process_receiver_events(self.video_session.receiver, is_video=True)
@@ -342,8 +374,8 @@ class AudionatorAPI:
                 "port": self.connected_server[1] if self.connected_server else 5005,
             },
             "download_directory": str(self.download_directory),
-            "latency": self.receiver.latency_summary(),
-            "loss": self._packet_loss(),
+            "latency": latency,
+            "loss": loss,
             "audio": {
                 "name": self.current_name or self.active_transfer_name,
                 "subtitle": subtitle,
@@ -582,6 +614,8 @@ class AudionatorAPI:
         if self._stream_probe is None or self._stream_probe[0] != transfer_id:
             self._stream_probe = (transfer_id, self._probe_duration(snapshot.path))
         duration = self._stream_probe[1]
+        if 0 < duration <= SHORT_AUDIO_DURATION_SECONDS:
+            return
         name = self.active_transfer_name
         resume_at = self._resume_position(name, duration)
         if resume_at > 0 and not self._has_downloaded_through(tid, resume_at, duration, snapshot.size):

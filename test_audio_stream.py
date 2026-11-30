@@ -142,8 +142,8 @@ class StreamingStartTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.track = self.root / "track.part"
         self.track.write_bytes(PAYLOAD)
-        mp3 = self._patch("client.MP3")
-        mp3.return_value.info.length = 180.0
+        self.mp3 = self._patch("client.MP3")
+        self.mp3.return_value.info.length = 1800.0
         self.music = self._patch("client.pygame.mixer").music
         self._patch("client.AUDIO_START_BUFFER_BYTES", 100)
         self.download = FakeDownload(self.track, len(PAYLOAD))
@@ -170,8 +170,17 @@ class StreamingStartTests(unittest.TestCase):
         self.api._maybe_start_stream()
         self.assertEqual(self.music.load.call_count, 1)
 
+    def test_short_track_waits_for_full_download_before_starting(self) -> None:
+        self.mp3.return_value.info.length = 300.0
+        self.download.available = 100
+
+        self.api._maybe_start_stream()
+
+        self.music.load.assert_not_called()
+        self.assertIsNone(self.api.streaming_transfer_id)
+
     def test_resume_waits_for_the_bytes_at_the_saved_offset(self) -> None:
-        self.api.playback_positions["track.mp3"] = 90.0
+        self.api.playback_positions["track.mp3"] = 900.0
         self.download.available = 300
         self.api._maybe_start_stream()
         self.music.load.assert_not_called()
@@ -179,7 +188,7 @@ class StreamingStartTests(unittest.TestCase):
         self.download.available = 600
         self.api._maybe_start_stream()
         self.assertEqual(self.music.load.call_count, 1)
-        self.assertEqual(self.music.play.call_args.kwargs["start"], 90.0)
+        self.assertEqual(self.music.play.call_args.kwargs["start"], 900.0)
 
     def test_seek_is_refused_until_the_target_is_downloaded(self) -> None:
         self._start_stream()

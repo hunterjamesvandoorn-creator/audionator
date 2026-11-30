@@ -126,6 +126,14 @@ CLIENT_HTML = """<!doctype html>
     .health-metric { padding: 12px; border: 1px solid var(--border); border-radius: 9px; background: #11120f; }
     .health-label { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
     .health-value { margin-top: 6px; font-size: 18px; font-weight: 650; letter-spacing: -.4px; }
+    .details-toggle { width: 100%; margin-top: 12px; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--border); border-radius: 8px; background: #11120f; color: var(--muted); min-height: 38px; padding: 0 12px; font-size: 10px; font-weight: 750; }
+    .details-toggle:hover { color: var(--accent); border-color: #69e5e855; }
+    .details-toggle span:last-child { color: var(--accent); font-size: 14px; }
+    .connection-history { margin-top: 10px; }
+    .connection-history[hidden] { display: none; }
+    .connection-history .graph-windows button { min-width: 52px; }
+    .connection-history .graph-windows button[data-metric="latency"] { min-width: 64px; }
+    .connection-history .download-chart { max-height: 220px; }
     [hidden] { display: none !important; }
     .field select { height: 38px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; outline: none; background: #11120f; color: #f2f2e9; font-size: 11px; }
     .traffic-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: 18px 0 13px; }
@@ -394,6 +402,19 @@ CLIENT_HTML = """<!doctype html>
             <div class="health-metric"><div class="health-label">Maximum latency</div><div id="health-maximum" class="health-value">—</div></div>
             <div class="health-metric"><div class="health-label">Packet loss</div><div id="health-loss" class="health-value">—</div></div>
             <div class="health-metric"><div class="health-label">Latency samples</div><div id="health-samples" class="health-value">—</div></div>
+          </div>
+          <button id="connection-details-toggle" class="details-toggle" type="button" aria-expanded="false" aria-controls="connection-history"><span>Show more details</span><span aria-hidden="true">+</span></button>
+          <div id="connection-history" class="connection-history download-graph" hidden>
+            <div class="graph-head">
+              <div id="connection-metrics" class="graph-windows" role="group" aria-label="Connection metric">
+                <button type="button" class="active" data-metric="latency">Latency</button><button type="button" data-metric="loss">Packet loss</button><button type="button" data-metric="download">Download</button>
+              </div>
+              <div id="connection-windows" class="graph-windows" role="group" aria-label="Connection history time window">
+                <button type="button" data-seconds="30">30s</button><button type="button" class="active" data-seconds="60">1m</button><button type="button" data-seconds="120">2m</button><button type="button" data-seconds="300">5m</button><button type="button" data-seconds="600">10m</button><button type="button" data-seconds="1800">30m</button><button type="button" data-seconds="3600">1h</button>
+              </div>
+            </div>
+            <svg id="connection-chart" class="download-chart" viewBox="0 0 640 170" role="img" aria-label="Connection history over time"></svg>
+            <div class="graph-foot"><span id="connection-current">Now: —</span><span id="connection-peak">Peak: —</span></div>
           </div>
         </section>
       </section>
@@ -1168,6 +1189,75 @@ CLIENT_HTML = """<!doctype html>
         showStatus(`Could not load saved connection: ${error.message || error}`, true);
       }
     });
+    const connectionGraph = { seconds: 60, metric: "latency", points: [] };
+    function renderConnectionChart() {
+      const { width, height, left, right, top, bottom } = graphSize;
+      const plotWidth = width - left - right;
+      const plotHeight = height - top - bottom;
+      const metricConfig = connectionGraph.metric === "latency"
+        ? { key: "average_latency", secondKey: "maximum_latency", label: "ms", title: "Latency" }
+        : connectionGraph.metric === "loss"
+          ? { key: "packet_loss", secondKey: null, label: "%", title: "Packet loss" }
+          : { key: "download_mbps", secondKey: null, label: "Mb/s", title: "Download" };
+      const values = connectionGraph.points
+        .flatMap(point => [point[metricConfig.key], metricConfig.secondKey ? point[metricConfig.secondKey] : null])
+        .filter(value => value !== null && Number.isFinite(value));
+      const peak = values.reduce((max, value) => Math.max(max, value), 0);
+      const yMax = niceCeiling(peak * 1.1);
+      const x = ago => left + plotWidth * (1 - ago / connectionGraph.seconds);
+      const y = value => top + plotHeight * (1 - value / yMax);
+      const grid = [0, 0.5, 1].map(fraction => {
+        const value = yMax * fraction;
+        const gridY = y(value).toFixed(1);
+        return `<line class="chart-grid" x1="${left}" x2="${width - right}" y1="${gridY}" y2="${gridY}"/><text class="chart-label" x="${left - 6}" y="${gridY}" text-anchor="end" dominant-baseline="middle">${value.toFixed(value < 10 ? 1 : 0)} ${metricConfig.label}</text>`;
+      }).join("");
+      const primary = connectionGraph.points.map(point => `${x(point.seconds_ago).toFixed(1)},${y(point[metricConfig.key] || 0).toFixed(1)}`).join(" ");
+      const secondary = metricConfig.secondKey
+        ? connectionGraph.points.map(point => `${x(point.seconds_ago).toFixed(1)},${y(point[metricConfig.secondKey] || 0).toFixed(1)}`).join(" ")
+        : "";
+      $("connection-chart").innerHTML = `${grid}<polyline class="chart-line" points="${primary}"/>${secondary ? `<polyline class="chart-line" style="stroke:var(--orange);stroke-dasharray:5 4" points="${secondary}"/>` : ""}` +
+        `<text class="chart-label" x="${left}" y="${height - 6}">${formatWindow(connectionGraph.seconds)} ago</text>` +
+        `<text class="chart-label" x="${width - right}" y="${height - 6}" text-anchor="end">now</text>`;
+      const latest = connectionGraph.points.length ? connectionGraph.points[connectionGraph.points.length - 1][metricConfig.key] : null;
+      $("connection-current").textContent = latest === null ? `Now: — ${metricConfig.label}` : `Now: ${Number(latest).toFixed(metricConfig.label === "%" ? 1 : 2)} ${metricConfig.label}`;
+      $("connection-peak").textContent = values.length ? `Peak: ${peak.toFixed(metricConfig.label === "%" ? 1 : 2)} ${metricConfig.label}` : `Peak: — ${metricConfig.label}`;
+    }
+    function refreshConnectionChart() {
+      if ($("connection-history").hidden) return;
+      apiReady
+        .then(() => window.pywebview.api.get_connection_history(connectionGraph.seconds))
+        .then(result => {
+          if (!result.ok) return;
+          connectionGraph.points = result.points;
+          renderConnectionChart();
+        })
+        .catch(() => {});
+    }
+    $("connection-details-toggle").addEventListener("click", () => {
+      const panel = $("connection-history");
+      const button = $("connection-details-toggle");
+      const opening = panel.hidden;
+      panel.hidden = !opening;
+      button.setAttribute("aria-expanded", String(opening));
+      button.querySelector("span:first-child").textContent = opening ? "Hide details" : "Show more details";
+      button.querySelector("span:last-child").textContent = opening ? "−" : "+";
+      if (opening) refreshConnectionChart();
+    });
+    document.querySelectorAll("#connection-metrics button").forEach(button => {
+      button.addEventListener("click", () => {
+        connectionGraph.metric = button.dataset.metric;
+        document.querySelectorAll("#connection-metrics button").forEach(item => item.classList.toggle("active", item === button));
+        renderConnectionChart();
+        refreshConnectionChart();
+      });
+    });
+    document.querySelectorAll("#connection-windows button").forEach(button => {
+      button.addEventListener("click", () => {
+        connectionGraph.seconds = Number(button.dataset.seconds);
+        document.querySelectorAll("#connection-windows button").forEach(item => item.classList.toggle("active", item === button));
+        refreshConnectionChart();
+      });
+    });
     const graph = { seconds: 60, points: [] };
     const graphSize = { width: 640, height: 170, left: 62, right: 12, top: 10, bottom: 24 };
     function niceCeiling(value) {
@@ -1220,6 +1310,7 @@ CLIENT_HTML = """<!doctype html>
       });
     });
     setInterval(refreshDownloadChart, 1000);
+    setInterval(refreshConnectionChart, 1000);
     setInterval(refreshState, 500);
   </script>
 </body>
