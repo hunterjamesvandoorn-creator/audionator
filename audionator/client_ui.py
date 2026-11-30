@@ -204,6 +204,7 @@ CLIENT_HTML = """<!doctype html>
     .macd-reveal p { margin: 0 0 13px; color: var(--muted); font-size: 11px; line-height: 1.6; }
     .macd-file { display: block; max-width: 100%; color: var(--muted); font-size: 10px; }
     .macd-audio { display: block; width: 100%; margin-top: 12px; }
+    .macd-controls { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
     @media (max-width: 760px) { .macd-reveal { grid-template-columns: 1fr; } }
     .session-layout { display: grid; grid-template-columns: minmax(320px, 1.3fr) minmax(280px, .7fr); gap: 16px; max-width: 980px; }
     .session-player-card { padding: 16px; }
@@ -496,10 +497,12 @@ CLIENT_HTML = """<!doctype html>
               <img class="macd-photo" src="/MAC_D.jpg" alt="Mac-D">
               <div>
                 <h3>The Mac-D</h3>
-                <p>Choose an MP3 you have saved locally to play the rave music. The track is played from your computer and is not included in the app download.</p>
-                <input id="macd-audio-file" class="macd-file" type="file" accept=".mp3,audio/mpeg">
-                <audio id="macd-audio" class="macd-audio" controls loop></audio>
-                <p id="macd-audio-status" class="help-text">Select your local rave track to start the music.</p>
+                <p>Crab Rave starts automatically after the warnings.</p>
+                <div class="macd-controls">
+                  <audio id="macd-audio" class="macd-audio" src="/Crab_Rave.mp3" controls loop preload="auto"></audio>
+                  <button id="macd-stop" class="button secondary" type="button">Stop music</button>
+                </div>
+                <p id="macd-audio-status" class="help-text">Starting music...</p>
               </div>
             </div>
           </section>
@@ -938,27 +941,18 @@ CLIENT_HTML = """<!doctype html>
       window.setTimeout(() => {
         $("macd-reveal").hidden = false;
         $("macd-reveal").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const audio = $("macd-audio");
+        audio.currentTime = 0;
+        audio.play()
+          .then(() => { $("macd-audio-status").textContent = "Crab Rave is playing."; })
+          .catch(() => { $("macd-audio-status").textContent = "Press Play on the player to start Crab Rave."; });
       }, 900);
     });
-    let macdAudioUrl = null;
-    $("macd-audio-file").addEventListener("change", event => {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      if (!file.name.toLowerCase().endsWith(".mp3")) {
-        $("macd-audio-status").textContent = "Choose an MP3 file.";
-        return;
-      }
-      if (macdAudioUrl) URL.revokeObjectURL(macdAudioUrl);
-      macdAudioUrl = URL.createObjectURL(file);
+    $("macd-stop").addEventListener("click", () => {
       const audio = $("macd-audio");
-      audio.src = macdAudioUrl;
-      audio.load();
-      audio.play()
-        .then(() => { $("macd-audio-status").textContent = `Playing ${file.name}`; })
-        .catch(() => { $("macd-audio-status").textContent = `${file.name} is ready. Press Play to start the music.`; });
-    });
-    window.addEventListener("beforeunload", () => {
-      if (macdAudioUrl) URL.revokeObjectURL(macdAudioUrl);
+      audio.pause();
+      audio.currentTime = 0;
+      $("macd-audio-status").textContent = "Music stopped.";
     });
     $("settings-developer-toggle").addEventListener("click", async event => {
       await apiReady;

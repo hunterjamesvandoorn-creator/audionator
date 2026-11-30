@@ -75,6 +75,13 @@ class VideoRequestHandler(BaseHTTPRequestHandler):
                 self._send_bytes(200, photo.read_bytes(), "image/jpeg")
             else:
                 self._send_text(404, "Photo not found")
+        elif path == "/Crab_Rave.mp3":
+            base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+            music = base / "assets" / "Noisestorm - Crab Rave (Official Music Video).mp3"
+            if music.is_file():
+                self._send_bytes(200, music.read_bytes(), "audio/mpeg")
+            else:
+                self._send_text(404, "Crab Rave music not found")
         elif path == "/video/manifest":
             self._serve_manifest()
         elif path.startswith(MEDIA_PREFIX_INIT):
