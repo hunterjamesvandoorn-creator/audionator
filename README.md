@@ -32,7 +32,7 @@ python -m pip install -r requirements.txt
 
 ## Run from Python
 
-1. Put `.mp3` files in the `music` folder and `.mp4` files in the `videos` folder beside `server.py`.
+1. Put `.mp3` files in the root `music` folder and `.mp4` files in the root `videos` folder.
 2. Start the server:
 
    ```powershell
@@ -56,7 +56,7 @@ Video is prepared on the server as an adaptive HLS-style ladder of fragmented MP
 Start the server on the computer that has the MP3 and MP4 files, binding it to the network:
 
 ```powershell
-python server.py --udp --host 0.0.0.0 --port 5005 --library .\music --video-library .\videos
+python -m audionator.server --udp --host 0.0.0.0 --port 5005 --library .\music --video-library .\videos
 ```
 
 If Windows Firewall prompts you, allow the server on **Private networks only** for UDP port `5005`. All media packets and acknowledgements use this same port. In the client, enter the server computer's local IPv4 address (find it with `ipconfig`) and port `5005`.

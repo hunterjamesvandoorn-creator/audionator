@@ -595,13 +595,13 @@ def main() -> None:
     parser.add_argument(
         "--library",
         type=Path,
-        default=Path(__file__).resolve().parent / "music",
+        default=Path(__file__).resolve().parents[1] / "music",
         help="Folder containing MP3 files (UDP mode only)",
     )
     parser.add_argument(
         "--video-library",
         type=Path,
-        default=Path(__file__).resolve().parent / "videos",
+        default=Path(__file__).resolve().parents[1] / "videos",
         help="Folder containing MP4 files (UDP mode only)",
     )
     args = parser.parse_args()

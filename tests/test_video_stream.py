@@ -12,7 +12,7 @@ from urllib.request import urlopen
 
 import imageio_ffmpeg
 
-from client import AudionatorAPI
+from audionator.client import AudionatorAPI
 from audionator.server import AudioUDPServer
 from audionator.video_stream import VideoHTTPServer
 
