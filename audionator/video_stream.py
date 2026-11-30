@@ -68,6 +68,13 @@ class VideoRequestHandler(BaseHTTPRequestHandler):
                 self._send_bytes(200, logo.read_bytes(), "image/png")
             else:
                 self._send_text(404, "Logo not found")
+        elif path == "/MAC_D.jpg":
+            base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+            photo = base / "assets" / "MAC_D.jpg"
+            if photo.is_file():
+                self._send_bytes(200, photo.read_bytes(), "image/jpeg")
+            else:
+                self._send_text(404, "Photo not found")
         elif path == "/video/manifest":
             self._serve_manifest()
         elif path.startswith(MEDIA_PREFIX_INIT):

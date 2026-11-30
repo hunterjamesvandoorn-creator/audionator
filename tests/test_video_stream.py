@@ -88,6 +88,16 @@ class AdaptiveRouteTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b'id="video-player"', body)
         self.assertIn(b'id="video-quality"', body)
+        self.assertIn(b'id="macd-button"', body)
+        self.assertIn(b"Are you absolutely positive you want to click this button?", body)
+        self.assertIn(b'id="macd-audio-file"', body)
+
+    def test_mac_d_photo_is_served_from_bundled_assets(self) -> None:
+        status, headers, body = self.get("/MAC_D.jpg")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "image/jpeg")
+        expected = Path(__file__).resolve().parents[1] / "assets" / "MAC_D.jpg"
+        self.assertEqual(body, expected.read_bytes())
 
     def test_media_routes_report_no_open_video(self) -> None:
         self.assertEqual(self.get("/video/manifest")[0], 409)
