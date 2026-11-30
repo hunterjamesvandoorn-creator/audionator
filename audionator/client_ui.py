@@ -192,6 +192,21 @@ CLIENT_HTML = """<!doctype html>
     .settings-card h2 { margin: 0 0 9px; font-size: 13px; }
     .settings-card p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
     .settings-card .button { margin-top: 14px; }
+    .session-layout { display: grid; grid-template-columns: minmax(320px, 1.3fr) minmax(280px, .7fr); gap: 16px; max-width: 980px; }
+    .session-player-card { padding: 16px; }
+    .session-player-slot { min-height: 180px; }
+    .session-player-slot:empty { display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: #11120f; color: var(--muted); font-size: 11px; }
+    .session-player-slot:empty::before { content: "Waiting for the host"; }
+    .session-player-slot .video-stage { max-width: 640px; margin: 0 auto; }
+    .video-stage.session-mini { max-width: 640px; aspect-ratio: 16 / 9; }
+    .session-audio-art { height: 180px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: linear-gradient(145deg, #116276, #153b4d 58%, #10202b); color: var(--accent); font-size: 42px; }
+    .session-details { display: grid; align-content: start; gap: 12px; }
+    .session-info-card { padding: 16px; }
+    .session-info-card h2 { margin: 0 0 8px; font-size: 14px; }
+    .session-playback-title { font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+    .session-playback-state { margin-top: 6px; color: var(--muted); font-size: 11px; }
+    .session-member-lock { margin-top: 12px; color: var(--orange); font-size: 10px; }
+    .session-actions { display: flex; gap: 8px; margin-top: 14px; }
     .account-card { max-width: 600px; display: flex; gap: 16px; padding: 22px; }
     .avatar { width: 55px; height: 55px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #153b4d; color: var(--accent); font-size: 21px; font-weight: 800; }
     .account-card h2 { margin: 2px 0 7px; font-size: 15px; }
@@ -279,6 +294,7 @@ CLIENT_HTML = """<!doctype html>
       <nav class="nav-list" aria-label="Main navigation">
         <button class="nav-item" data-view="music"><span class="nav-icon">♫</span><span>Music</span><span id="music-count" class="nav-count">—</span></button>
         <button class="nav-item" data-view="videos"><span class="nav-icon">▣</span><span>Videos</span><span id="video-count" class="nav-count">—</span></button>
+        <button class="nav-item" data-view="session"><span class="nav-icon">◉</span><span>Listening session</span></button>
       </nav>
       <div class="nav-label" style="margin-top:27px">APP</div>
       <nav class="nav-list" aria-label="App navigation">
@@ -420,6 +436,36 @@ CLIENT_HTML = """<!doctype html>
         </section>
       </section>
 
+      <section id="page-session" class="page">
+        <div class="page-head">
+          <div class="eyebrow">SHARED PLAYBACK</div>
+          <h1 class="page-title">Listening session</h1>
+          <p class="page-subtitle" id="session-page-summary">Create or join a session to mirror the host.</p>
+        </div>
+        <div class="session-layout">
+          <section class="card session-player-card">
+            <div id="session-player-slot" class="session-player-slot"></div>
+          </section>
+          <aside class="session-details">
+            <section class="card session-info-card">
+              <div class="eyebrow" id="session-role-label">NO SESSION</div>
+              <h2 id="session-playback-title" class="session-playback-title">Waiting for media</h2>
+              <div id="session-playback-state" class="session-playback-state">The host will choose what plays.</div>
+              <div id="session-member-lock" class="session-member-lock" hidden>Member controls are locked to the host.</div>
+              <div class="session-actions">
+                <button id="session-open-music" class="button secondary" type="button">Open Music</button>
+                <button id="session-open-video" class="button secondary" type="button">Open Video</button>
+              </div>
+            </section>
+            <section class="card session-info-card">
+              <h2>Session controls</h2>
+              <p id="session-page-members" class="help-text">No members connected.</p>
+              <button id="session-page-leave" class="button secondary" type="button" hidden>Leave session</button>
+            </section>
+          </aside>
+        </div>
+      </section>
+
       <section id="page-settings" class="page">
         <div class="page-head"><div class="eyebrow">PREFERENCES</div><h1 class="page-title">Settings</h1><p class="page-subtitle">Connection and storage details for this device.</p></div>
         <div class="settings-grid">
@@ -497,7 +543,7 @@ CLIENT_HTML = """<!doctype html>
       else window.addEventListener("pywebviewready", resolve, { once: true });
     });
     const state = {
-      files: { audio: [], video: [] }, view: "connect", connected: false,
+      files: { audio: [], video: [] }, view: "connect", connected: false, session: null, sessionPlayback: null, sessionVideoName: "",
       lastMessage: "", listKeys: { audio: "", video: "" }, trafficTargets: "", congestionLinkBps: 0
     };
     const $ = id => document.getElementById(id);
@@ -518,6 +564,49 @@ CLIENT_HTML = """<!doctype html>
       state.view = view;
       document.querySelectorAll(".page").forEach(page => page.classList.toggle("active", page.id === `page-${view}`));
       document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+      syncSessionVideoPlacement();
+    }
+    let videoStageHome = null;
+    function syncSessionVideoPlacement() {
+      const stage = $("video-stage");
+      if (!stage) return;
+      if (!videoStageHome) videoStageHome = stage.parentElement;
+      if (state.view === "session" && state.sessionPlayback && state.sessionPlayback.media === "video") {
+        $("session-player-slot").replaceChildren(stage);
+        stage.classList.add("session-mini");
+      } else {
+        stage.classList.remove("session-mini");
+        if (videoStageHome && stage.parentElement !== videoStageHome) videoStageHome.appendChild(stage);
+      }
+    }
+    function renderSessionPlayback(session) {
+      state.session = session;
+      state.sessionPlayback = session.playback || { media: null, name: null, playing: false, position: 0 };
+      const playback = state.sessionPlayback;
+      const slot = $("session-player-slot");
+      const title = $("session-playback-title");
+      const status = $("session-playback-state");
+      syncSessionVideoPlacement();
+      if (!session.code) {
+        if (!slot.contains($("video-stage"))) slot.replaceChildren();
+        title.textContent = "Waiting for media";
+        status.textContent = "Create or join a session to mirror the host.";
+      } else if (playback.media === "audio") {
+        syncSessionVideoPlacement();
+        slot.replaceChildren();
+        slot.innerHTML = `<div class="session-audio-art">♫</div>`;
+        title.textContent = playback.name || "Shared audio";
+        status.textContent = `${playback.playing ? "Playing" : "Paused"} · ${formatTime(playback.position || 0)} elapsed`;
+      } else if (playback.media === "video") {
+        title.textContent = playback.name || "Shared video";
+        status.textContent = playback.playing ? "Host is playing" : "Host is paused";
+      } else {
+        syncSessionVideoPlacement();
+        if (!slot.contains($("video-stage"))) slot.replaceChildren();
+        title.textContent = "Waiting for media";
+        status.textContent = "The host has not chosen media yet.";
+      }
+      syncSessionVideoPlacement();
     }
     function setDeveloperMode(enabled) {
       document.querySelectorAll(".developer-only").forEach(element => { element.hidden = !enabled; });
@@ -698,6 +787,23 @@ CLIENT_HTML = """<!doctype html>
         $("health-loss").textContent = measured(current.loss.percent, "%");
         $("health-samples").textContent = current.connected ? String(current.latency.samples) : "—";
         $("leave-session-button").style.display = session.code ? "" : "none";
+        $("session-page-leave").hidden = !session.code;
+        $("session-page-summary").textContent = session.code
+          ? `Session ${session.code} · ${session.members} listening`
+          : "Create or join a session to mirror the host.";
+        $("session-role-label").textContent = !session.code ? "NO SESSION" : session.is_host ? "HOST" : "MEMBER";
+        $("session-page-members").textContent = session.code ? `${session.members} listening in this session.` : "No members connected.";
+        $("session-member-lock").hidden = !(session.code && !session.is_host);
+        renderSessionPlayback(session);
+        if (session.code && !session.is_host && session.playback && session.playback.media === "video") {
+          const name = session.playback.name;
+          if (name && state.sessionVideoName !== name) {
+            state.sessionVideoName = name;
+            window.pywebview.api.play_video(name)
+              .then(result => { if (result.ok) startVideoPlayer(); else showStatus(result.message, true); })
+              .catch(error => showStatus(error.message || String(error), true));
+          }
+        }
         $("create-session-button").disabled = !current.connected;
         $("join-session-button").disabled = !current.connected;
         $("audio-search").disabled = !current.connected;
@@ -1098,13 +1204,27 @@ CLIENT_HTML = """<!doctype html>
       $("video-thumb").style.left = percent(shown);
       $("video-time").textContent = hasSource ? `${formatTime(shown)} / ${formatTime(duration)}` : "0:00 / 0:00";
       $("video-toggle").textContent = player.paused ? "▶" : "❚❚";
+      const session = state.session;
+      if (session && session.code) {
+        const playback = state.sessionPlayback;
+        if (!session.is_host && playback && playback.media === "video") {
+          if (Math.abs(player.currentTime - (playback.position || 0)) > 2 && player.currentSrc) player.currentTime = playback.position || 0;
+          if (playback.playing && player.paused) player.play().catch(() => {});
+          if (!playback.playing && !player.paused) player.pause();
+        }
+      }
     }
 
     function togglePlayback() {
+      const session = state.session;
+      if (session && session.code && !session.is_host) return;
       const player = $("video-player");
       if (!player.currentSrc) return;
       if (player.paused) player.play().catch(() => {});
       else player.pause();
+      if (session && session.code && session.is_host) {
+        window.pywebview.api.set_session_playback({ media: "video", name: videoRun.info ? $("video-title").textContent : "", playing: player.paused ? false : true, position: player.currentTime });
+      }
     }
 
     function timeAtPointer(event) {
@@ -1125,6 +1245,7 @@ CLIENT_HTML = """<!doctype html>
       else document.querySelector(".video-stage").requestFullscreen().catch(() => {});
     });
     $("video-timeline").addEventListener("pointerdown", event => {
+      if (state.session && state.session.code && !state.session.is_host) return;
       scrubTime = timeAtPointer(event);
       if (scrubTime === null) return;
       $("video-timeline").setPointerCapture(event.pointerId);
@@ -1146,6 +1267,10 @@ CLIENT_HTML = """<!doctype html>
       $("video-timeline").classList.remove("scrubbing");
       pendingSeek = target;
       $("video-player").currentTime = target;
+      const session = state.session;
+      if (session && session.code && session.is_host) {
+        window.pywebview.api.set_session_playback({ media: "video", name: $("video-title").textContent, playing: !$("video-player").paused, position: target });
+      }
       updateVideoTimeline();
     });
     $("video-timeline").addEventListener("pointercancel", () => {
@@ -1314,6 +1439,12 @@ CLIENT_HTML = """<!doctype html>
         document.querySelectorAll("#graph-windows button").forEach(item => item.classList.toggle("active", item === button));
         refreshDownloadChart();
       });
+    });
+    $("session-open-music").addEventListener("click", () => navigate("music"));
+    $("session-open-video").addEventListener("click", () => navigate("videos"));
+    $("session-page-leave").addEventListener("click", async () => {
+      await apiReady;
+      try { await window.pywebview.api.leave_session(); } catch (error) { showStatus(error.message || String(error), true); }
     });
     setInterval(refreshDownloadChart, 1000);
     setInterval(refreshConnectionChart, 1000);

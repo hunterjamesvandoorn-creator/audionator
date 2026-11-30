@@ -6,6 +6,11 @@ from audionator.client_ui import CLIENT_HTML
 
 
 class BufferIndicatorMarkupTests(unittest.TestCase):
+    def test_listening_session_tab_and_mini_player_exist(self) -> None:
+        self.assertIn('data-view="session"', CLIENT_HTML)
+        self.assertIn('id="page-session"', CLIENT_HTML)
+        self.assertIn('id="session-player-slot"', CLIENT_HTML)
+
     def test_timeline_elements_exist_in_page(self) -> None:
         for element_id in ("video-stage", "video-timeline", "video-played", "video-buffered", "video-thumb", "video-hover-time", "video-time", "video-toggle"):
             self.assertIn(f'id="{element_id}"', CLIENT_HTML)

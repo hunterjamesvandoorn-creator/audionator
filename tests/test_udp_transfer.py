@@ -84,6 +84,23 @@ class SessionRegistryTests(unittest.TestCase):
         registry.leave(guest, now=2)
         self.assertIsNone(registry.join(guest, code, now=3))
 
+    def test_snapshot_updates_member_count_and_host_after_host_leaves(self) -> None:
+        registry = SessionRegistry(timeout=5)
+        host, guest = ("10.0.0.1", 1000), ("10.0.0.2", 1000)
+        code, _ = registry.create(host, now=0)
+        registry.join(guest, code, now=1)
+
+        host_snapshot = registry.snapshot(host)
+        guest_snapshot = registry.snapshot(guest)
+        self.assertEqual(host_snapshot["members"], 2)
+        self.assertTrue(host_snapshot["is_host"])
+        self.assertFalse(guest_snapshot["is_host"])
+
+        registry.leave(host, now=2)
+        remaining = registry.snapshot(guest)
+        self.assertEqual(remaining["members"], 1)
+        self.assertTrue(remaining["is_host"])
+
     def test_joining_another_session_leaves_the_previous_one(self) -> None:
         registry = SessionRegistry(timeout=5)
         first, _ = registry.create(("10.0.0.1", 1000), now=0)

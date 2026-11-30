@@ -5,3 +5,5 @@ dist/
 music/*.mp3
 video_cache/
 received/
+Audionator.exe
+AudionatorServer.exe

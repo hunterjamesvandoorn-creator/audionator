@@ -10,6 +10,7 @@ import socket
 import socketserver
 import threading
 import time
+import uuid
 from collections import OrderedDict
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -116,6 +117,29 @@ class SessionRegistry:
         with self._lock:
             code = self._session_of.get(client)
             return dict(self._playback[code]) if code is not None and code in self._playback else None
+
+    def snapshot(self, client: tuple[str, int]) -> dict[str, Any] | None:
+        with self._lock:
+            code = self._session_of.get(client)
+            if code is None:
+                return None
+            return {
+                "code": code,
+                "members": len(self._members.get(code, {})),
+                "is_host": self._hosts.get(code) == client,
+                "playback": dict(self._playback.get(code, {})),
+            }
+
+    def snapshot_for_code(self, code: str) -> dict[str, Any] | None:
+        with self._lock:
+            if code not in self._members:
+                return None
+            return {
+                "code": code,
+                "members": len(self._members[code]),
+                "is_host": False,
+                "playback": dict(self._playback.get(code, {})),
+            }
 
     def touch(self, client: tuple[str, int], now: float) -> None:
         with self._lock:
@@ -300,9 +324,16 @@ class AudioUDPHandler(socketserver.BaseRequestHandler):
             else:
                 code, members = joined
                 self._send_control(client_address, transfer_id, {"type": "SESSION", "code": code, "members": members, "is_host": self.server.sessions.is_host(client_address), "playback": self.server.sessions.playback_for(client_address)})
+                for member in self.server.sessions.members(client_address):
+                    if member != client_address:
+                        self._broadcast_session_snapshot(member)
         elif command == "LEAVE_SESSION":
+            members = self.server.sessions.members(client_address)
             self.server.sessions.leave(client_address, time.monotonic())
             self._send_control(client_address, transfer_id, {"type": "LEFT"})
+            for member in members:
+                if member != client_address:
+                    self._broadcast_session_snapshot(member)
         elif command == "SESSION_CONTROL":
             playback = message.get("playback")
             state = self.server.sessions.host_playback(client_address, playback) if isinstance(playback, dict) else None
@@ -399,6 +430,11 @@ class AudioUDPHandler(socketserver.BaseRequestHandler):
         if path.parent != library or not path.is_file():
             raise ValueError("That file is not in the server's media library.")
         return path, media_type
+
+    def _broadcast_session_snapshot(self, client_address: tuple[str, int]) -> None:
+        snapshot = self.server.sessions.snapshot(client_address)
+        if snapshot is not None:
+            self._send_control(client_address, uuid.uuid4().bytes, {"type": "SESSION", **snapshot})
 
     def _send_control(
         self,

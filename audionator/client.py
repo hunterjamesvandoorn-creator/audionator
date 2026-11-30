@@ -187,6 +187,23 @@ class AudionatorAPI:
                     self.receive_audio(name)
                 finally:
                     self._applying_session_playback = False
+            elif self.current_path and self.track_duration > 0:
+                position = playback.get("position")
+                if type(position) in (int, float):
+                    desired = float(position)
+                    if abs(self._current_position() - desired) > 1.5:
+                        self._applying_session_playback = True
+                        try:
+                            self.seek(desired)
+                        finally:
+                            self._applying_session_playback = False
+                desired_playing = bool(playback.get("playing", False))
+                if desired_playing != (not self.is_paused):
+                    self._applying_session_playback = True
+                    try:
+                        self.toggle_audio()
+                    finally:
+                        self._applying_session_playback = False
         elif media == "video" and isinstance(name, str) and name:
             if not self.video_session or self.video_session.name != name:
                 self._applying_session_playback = True
@@ -273,7 +290,7 @@ class AudionatorAPI:
         return {"ok": True}
 
     def toggle_audio(self) -> dict[str, Any]:
-        if self.session_code and not self.session_is_host:
+        if self.session_code and not self.session_is_host and not self._applying_session_playback:
             return self._failure("Only the session host can control playback.")
         if not self.current_path:
             return {"ok": False}
@@ -301,7 +318,7 @@ class AudionatorAPI:
             return {"ok": False, "message": str(error)}
 
     def seek(self, position: float) -> dict[str, Any]:
-        if self.session_code and not self.session_is_host:
+        if self.session_code and not self.session_is_host and not self._applying_session_playback:
             return self._failure("Only the session host can seek playback.")
         if not self.current_path or self.track_duration <= 0:
             return {"ok": False}
@@ -327,6 +344,16 @@ class AudionatorAPI:
         except pygame.error as error:
             self._set_message(f"Could not seek to that position: {error}", is_error=True)
             return {"ok": False, "message": str(error)}
+
+    def set_session_playback(self, playback: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(playback, dict):
+            return self._failure("Invalid session playback state.")
+        if not self.session_code:
+            return self._failure("Join or create a session first.")
+        if not self.session_is_host:
+            return self._failure("Only the session host can control playback.")
+        self._send_session_playback(playback)
+        return {"ok": True}
 
     def open_download_folder(self) -> dict[str, Any]:
         try:
@@ -548,6 +575,8 @@ class AudionatorAPI:
             self.session_is_host = bool(payload.get("is_host", False))
             if isinstance(payload.get("playback"), dict):
                 self.session_playback = payload["playback"]
+                if not self.session_is_host:
+                    self._apply_session_playback(self.session_playback)
             self._set_message(f"In session {self.session_code}. Share this code so others can join.")
         elif event == "session_playback":
             playback = payload.get("playback")
