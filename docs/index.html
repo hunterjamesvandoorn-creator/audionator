@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10110f">
+  <meta name="theme-color" content="#101012">
   <link rel="icon" type="image/png" href="../assets/PERRRYYYY.png">
   <title>Audionator — Listen together</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #10110f;
-      --panel: #181a17;
-      --panel-raised: #20221e;
-      --line: #30332d;
+      --bg: #101012;
+      --panel: #1a181d;
+      --panel-raised: #242027;
+      --line: #35313a;
       --muted: #92968b;
       --text: #f2f2e9;
       --lime: #69e5e8;
@@ -25,7 +25,7 @@
     }
 
     * { box-sizing: border-box; }
-    body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); }
+    body { margin: 0; min-width: 320px; background: radial-gradient(ellipse at 75% -18%, #3a2948 0, var(--bg) 48%); color: var(--text); }
     button { color: inherit; font: inherit; }
     .app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
     .sidebar {
@@ -36,7 +36,7 @@
       flex-direction: column;
       padding: 27px 17px 20px;
       border-right: 1px solid var(--line);
-      background: #141512;
+      background: #171419;
     }
     .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 34px; }
     .brand-mark {
@@ -66,10 +66,10 @@
       font-size: 13px;
       text-decoration: none;
     }
-    .nav a[aria-current="page"] { border-color: #34392a; background: #24271f; color: var(--lime); }
+    .nav a[aria-current="page"] { border-color: #493653; background: #302737; color: var(--lime); }
     .nav svg, .icon { width: 17px; height: 17px; flex: 0 0 auto; }
     .sidebar-spacer { flex: 1; }
-    .network-card { padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: #191b17; }
+    .network-card { padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: #1a181d; }
     .network-card-top { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650; }
     .signal-dot, .online-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px #d3f36670; }
     .network-card p { margin: 8px 0 0 15px; color: var(--muted); font-size: 11px; line-height: 1.5; }
@@ -107,8 +107,8 @@
       align-items: stretch;
       padding: 21px;
       background:
-        radial-gradient(ellipse at 85% 15%, #bde35932, transparent 35%),
-        linear-gradient(120deg, #22251e 0%, #171915 57%, #272a21 100%);
+        radial-gradient(ellipse at 85% 15%, #b58cff32, transparent 35%),
+        linear-gradient(120deg, #2b2231 0%, #19151d 57%, #302838 100%);
     }
     .featured-copy { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: start; justify-content: center; padding: 5px 0 5px 3px; }
     .featured-label { display: inline-flex; align-items: center; gap: 7px; color: var(--lime); font-size: 9px; font-weight: 750; letter-spacing: 1.25px; text-transform: uppercase; }
@@ -197,7 +197,7 @@
     }
     @media (max-width: 760px) {
       .app { display: block; padding-bottom: 65px; }
-      .sidebar { position: fixed; z-index: 3; inset: auto 0 0; display: block; width: 100%; height: 62px; padding: 0 9px; border-top: 1px solid var(--line); border-right: 0; background: #141512f5; }
+      .sidebar { position: fixed; z-index: 3; inset: auto 0 0; display: block; width: 100%; height: 62px; padding: 0 9px; border-top: 1px solid var(--line); border-right: 0; background: #171419f5; }
       .brand, .nav-label, .sidebar-spacer, .network-card, .profile { display: none; }
       .nav { display: grid; height: 100%; grid-template-columns: repeat(4, 1fr); align-items: center; gap: 4px; }
       .nav a { min-height: 49px; flex-direction: column; justify-content: center; gap: 3px; padding: 4px 2px; font-size: 8px; }

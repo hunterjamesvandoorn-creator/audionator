@@ -3,18 +3,18 @@ CLIENT_HTML = """<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#091018">
+  <meta name="theme-color" content="#101012">
   <link rel="icon" type="image/png" href="/PERRRYYYY.png">
   <title>Audionator</title>
   <style>
     :root {
       color-scheme: dark;
       font-family: "Segoe UI", Arial, sans-serif;
-      background: #10110f;
+      background: #101012;
       color: #f2f2e9;
-      --panel: #191b17;
-      --raised: #22241f;
-      --border: #30332d;
+      --panel: #1a181d;
+      --raised: #242027;
+      --border: #35313a;
       --muted: #9a9d92;
       --accent: #69e5e8;
       --accent-strong: #26d3d8;
@@ -24,14 +24,14 @@ CLIENT_HTML = """<!doctype html>
     * { box-sizing: border-box; }
     body {
       min-width: 930px; min-height: 100vh; margin: 0;
-      background: radial-gradient(ellipse at 75% -18%, #303a20 0, #10110f 48%);
+      background: radial-gradient(ellipse at 75% -18%, #3a2948 0, #101012 48%);
     }
     button, input { font: inherit; }
     button { cursor: pointer; }
     .app-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
     .sidebar {
       position: sticky; top: 0; height: 100vh; padding: 25px 14px 112px;
-      border-right: 1px solid #ffffff0a; background: #141512e8;
+      border-right: 1px solid #ffffff0a; background: #171419e8;
       display: flex; flex-direction: column;
     }
     .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 31px; }
@@ -53,7 +53,7 @@ CLIENT_HTML = """<!doctype html>
       font-size: 12px; font-weight: 620;
     }
     .nav-item:hover { background: #ffffff09; color: #f2f2e9; }
-    .nav-item.active { background: #292c24; color: var(--accent); }
+    .nav-item.active { background: #302737; color: var(--accent); }
     .nav-icon { width: 20px; color: currentColor; text-align: center; font-size: 16px; }
     .nav-count { margin-left: auto; color: #777b71; font-size: 10px; }
     .connection-dot { width: 9px; height: 9px; margin-left: auto; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 3px #f08a8218; }
