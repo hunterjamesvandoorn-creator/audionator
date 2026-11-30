@@ -17,6 +17,7 @@ CLIENT_HTML = """<!doctype html>
       --border: #30332d;
       --muted: #9a9d92;
       --accent: #69e5e8;
+      --accent-strong: #26d3d8;
       --orange: #f48643;
       --danger: #f08a82;
     }
@@ -35,10 +36,10 @@ CLIENT_HTML = """<!doctype html>
     }
     .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 31px; }
     .brand-mark {
-      width: 42px; height: 42px; display: block;
-      border: 1px solid #69e5e855; border-radius: 11px;
+      width: 50px; height: 50px; display: block;
+      border: 1px solid #69e5e855; border-radius: 12px;
       overflow: hidden; background: #050a12;
-      box-shadow: 0 0 18px #69e5e818;
+      box-shadow: 0 0 20px #69e5e825;
     }
     .brand-mark img { width: 100%; height: 100%; display: block; object-fit: cover; }
     .brand-name { font-size: 18px; font-weight: 780; letter-spacing: -.5px; }
@@ -106,7 +107,7 @@ CLIENT_HTML = """<!doctype html>
     .music-aside h3 { margin: 0 0 8px; font-size: 13px; }
     .music-aside p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
     .mini-visualizer { display: flex; align-items: end; gap: 4px; height: 63px; margin: 18px 0; }
-    .mini-visualizer i { width: 7px; height: var(--level); min-height: 8px; border-radius: 8px; background: linear-gradient(#defb88, #7d9e3b); opacity: .65; transform-origin: bottom; }
+    .mini-visualizer i { width: 7px; height: var(--level); min-height: 8px; border-radius: 8px; background: linear-gradient(180deg, var(--accent), var(--accent-strong)); opacity: .75; transform-origin: bottom; }
     .mini-visualizer.playing i { animation: mini-equalize .7s ease-in-out infinite alternate; animation-delay: var(--delay); }
     @keyframes mini-equalize { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
     .empty-state { padding: 54px 18px; text-align: center; color: var(--muted); font-size: 11px; line-height: 1.6; }
@@ -183,7 +184,7 @@ CLIENT_HTML = """<!doctype html>
     .settings-card p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
     .settings-card .button { margin-top: 14px; }
     .account-card { max-width: 600px; display: flex; gap: 16px; padding: 22px; }
-    .avatar { width: 55px; height: 55px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #303a20; color: var(--accent); font-size: 21px; font-weight: 800; }
+    .avatar { width: 55px; height: 55px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #153b4d; color: var(--accent); font-size: 21px; font-weight: 800; }
     .account-card h2 { margin: 2px 0 7px; font-size: 15px; }
     .account-card p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
     .audio-dock {
@@ -193,7 +194,7 @@ CLIENT_HTML = """<!doctype html>
     }
     .audio-inner { max-width: 1500px; min-height: 88px; margin: 0 auto; padding: 10px 24px; display: grid; grid-template-columns: minmax(170px, 1fr) minmax(260px, 1.45fr) minmax(120px, 1fr); align-items: center; gap: 18px; }
     .audio-track { display: flex; min-width: 0; align-items: center; gap: 11px; }
-    .cover-art { width: 48px; height: 48px; flex: 0 0 auto; display: grid; place-items: center; overflow: hidden; border-radius: 7px; background: linear-gradient(145deg, #48562c, #22271a 58%, #171912); color: #e4f9a4; font-size: 19px; }
+    .cover-art { width: 48px; height: 48px; flex: 0 0 auto; display: grid; place-items: center; overflow: hidden; border-radius: 7px; background: linear-gradient(145deg, #116276, #153b4d 58%, #10202b); color: var(--accent); font-size: 19px; box-shadow: inset 0 0 0 1px #69e5e822; }
     .audio-info { min-width: 0; }
     .audio-info strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
     .audio-info span { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; }
@@ -214,6 +215,28 @@ CLIENT_HTML = """<!doctype html>
     .dock-action { justify-self: end; }
     .status-line { min-height: 16px; margin-top: 10px; color: var(--muted); font-size: 10px; }
     .status-line.error { color: var(--danger); }
+    .boot-overlay {
+      position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center;
+      background: #091018; opacity: 1; visibility: visible;
+      transition: opacity .55s ease, visibility 0s linear .55s;
+    }
+    .boot-overlay.done { opacity: 0; visibility: hidden; }
+    .boot-mark {
+      width: 112px; height: 112px; overflow: hidden;
+      border: 1px solid #69e5e855; border-radius: 24px;
+      background: #050a12; box-shadow: 0 18px 55px #26d3d833, 0 0 30px #69e5e81c;
+      animation: boot-logo 1.15s cubic-bezier(.2,.75,.25,1) both;
+    }
+    .boot-mark img { width: 100%; height: 100%; display: block; object-fit: cover; }
+    @keyframes boot-logo {
+      0% { opacity: 0; transform: scale(.82); filter: brightness(.7); }
+      38% { opacity: 1; transform: scale(1.04); filter: brightness(1.12); }
+      100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .boot-overlay { transition: opacity .15s ease, visibility 0s linear .15s; }
+      .boot-mark { animation: none; }
+    }
     @media (max-width: 1100px) {
       .app-shell { grid-template-columns: 190px minmax(0, 1fr); }
       .audio-dock { left: 190px; }
@@ -234,6 +257,9 @@ CLIENT_HTML = """<!doctype html>
   </style>
 </head>
 <body>
+  <div id="boot-overlay" class="boot-overlay" aria-label="Audionator loading">
+    <div class="boot-mark"><img src="/PERRRYYYY.png" alt="Audionator"></div>
+  </div>
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
@@ -1121,6 +1147,10 @@ CLIENT_HTML = """<!doctype html>
       }
     });
     window.addEventListener("load", async () => {
+      const bootOverlay = $("boot-overlay");
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.setTimeout(() => bootOverlay.classList.add("done"), reducedMotion ? 150 : 1050);
+      window.setTimeout(() => bootOverlay.remove(), reducedMotion ? 300 : 1650);
       const bars = [18, 30, 42, 26, 50, 34, 22, 46, 28, 38, 17, 32, 24];
       bars.forEach((height, index) => {
         const bar = document.createElement("i");
