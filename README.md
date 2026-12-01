@@ -8,7 +8,7 @@
 
 ![Windows](https://img.shields.io/badge/platform-Windows-7b2ff7?style=for-the-badge&logo=windows&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.10+-7b2ff7?style=for-the-badge&logo=python&logoColor=white)
-![Transport](https://img.shields.io/badge/transport-Reliable_UDP-9d4edd?style=for-the-badge)
+![Transport](https://img.shields.io/badge/UDP-9d4edd?style=for-the-badge)
 
 </div>
 
