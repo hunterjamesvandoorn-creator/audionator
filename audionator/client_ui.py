@@ -543,13 +543,6 @@ CLIENT_HTML = """<!doctype html>
           <div class="field"><label for="congestion-slider">CONGESTION <span id="congestion-value">0% · 10.0 Mb/s available</span></label><input id="congestion-slider" type="range" min="0" max="95" step="1" value="0" aria-label="Simulated congestion"></div>
           <p class="help-text" style="margin-top:12px">Applies to the video that is playing and to videos opened next. Audio is not limited.</p>
         </section>
-        <section class="card connect-card">
-          <div class="eyebrow">UDP PACKET TRACE</div>
-          <p class="help-text">Live packet direction, type, transfer ID, and sequence number from media and heartbeat traffic.</p>
-          <div id="packet-trace" style="max-height:260px;overflow:auto;font-family:Consolas,monospace;font-size:11px;line-height:1.6;">
-            <span style="color:var(--muted)">No packet activity yet.</span>
-          </div>
-        </section>
       </section>
     </main>
   </div>
@@ -861,17 +854,31 @@ CLIENT_HTML = """<!doctype html>
         setDeveloperMode(current.developer_mode);
         renderTraffic(current);
         renderCongestion(current.congestion);
-        if (Array.isArray(current.packet_trace)) {
-          $("packet-trace").innerHTML = current.packet_trace.length
-            ? current.packet_trace.map(event => {
-                const arrow = event.direction === "out" ? "→" : "←";
-                const sequence = event.kind === "HEARTBEAT" || event.kind === "HEARTBEAT_ACK"
-                  ? `seq ${event.sequence}`
-                  : `seq ${event.sequence}`;
-                return `<div>${arrow} <strong>${event.kind}</strong> · ${sequence} · transfer ${event.transfer}</div>`;
-              }).join("")
-            : `<span style="color:var(--muted)">No packet activity yet.</span>`;
+        $("visualizer").classList.toggle("playing", current.audio.playing);
+        $("mini-visualizer").classList.toggle("playing", current.audio.playing);
+        $("close-video").style.display = current.video.active ? "" : "none";
+        $("audio-title").textContent = current.audio.name || "Nothing playing";
+        $("audio-subtitle").textContent = current.audio.subtitle;
+        const sessionLocked = Boolean(session.code && !session.is_host);
+        $("audio-toggle").disabled = !current.audio.ready || sessionLocked;
+        $("audio-toggle").textContent = current.audio.playing ? "Ⅱ" : "▶";
+        $("audio-timeline").disabled = !current.audio.seekable || sessionLocked;
+        $("video-toggle").disabled = sessionLocked;
+        $("video-timeline").setAttribute("aria-disabled", String(sessionLocked));
+        $("video-quality").disabled = sessionLocked;
+        document.querySelector(".video-layout").classList.toggle("session-member", sessionLocked);
+        $("audio-timeline").max = String(current.audio.duration || 0);
+        $("audio-timeline").value = String(current.audio.position || 0);
+        $("audio-elapsed").textContent = formatTime(current.audio.position);
+        $("audio-duration").textContent = formatTime(current.audio.duration);
+        if (current.video.status) $("video-status").textContent = current.video.status;
+        updateVideoSession(current.video);
+        if (current.message !== state.lastMessage) {
+          showStatus(current.message, current.error);
+          state.lastMessage = current.message;
         }
+        if (!wasConnected && current.connected && state.view === "connect") navigate("music");
+        renderLists();
       } catch (error) {
         showStatus(`Could not refresh the app: ${error.message || error}`, true);
       }

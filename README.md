@@ -172,7 +172,9 @@ Use this same list as the team's presentation checklist.
 - **Join and leave sessions:** create or join a four-character session code and leave an existing listening session.
 - **Multiple simultaneous clients:** the UDP server supports multiple receivers connected at the same time.
 - **Listening-session playback:** the host controls the current track or video while joined clients mirror host playback.
+- **UDP sequence numbers:** UDP packet headers contain sequence numbers and timestamps for ordering and timing information.
 - **Adaptive stream quality:** throughput, packet loss, congestion, and buffered video are used to choose the next quality level.
+- **Resume playback position:** saved MP3 playback positions are restored when the track is played again.
 - **Network interruption handling:** the client reports lost and restored server connections and handles transfer recovery.
 
 ### Hunter Van Doorn
