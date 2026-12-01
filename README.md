@@ -87,6 +87,21 @@ For a client running on the **same computer** as the server, use `127.0.0.1` ins
 
 Close the client window to stop a client. Press `Ctrl+C` in the server terminal to stop the server.
 
+### Build the Windows executables
+
+To create the standalone Windows client and server executables, open PowerShell or Command Prompt in the project root and run:
+
+```powershell
+.\build-windows.bat
+```
+
+The script changes to the project directory, installs `requirements-build.txt`, and uses PyInstaller to build:
+
+- `Audionator.exe` — the desktop client
+- `AudionatorServer.exe` — the server
+
+The executable files are created in the project root. Run `AudionatorServer.exe` on the server computer first, then run `Audionator.exe` on each client computer.
+
 ## (iii) Modules
 
 Each application module is in `audionator/`.
