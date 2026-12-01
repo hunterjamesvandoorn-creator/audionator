@@ -18,6 +18,7 @@
 - **Members:** Adam Goffinet, Dylan Lynch, Hunter Van Doorn
 - **Topic:** Video and Audio Streaming
 - **Moto:** "Dis rip toon"
+- **Demo video:** [Watch the Audionator team demonstration](https://youtu.be/977WCdGAaoI)
 
 ## (ii) How to run it
 
