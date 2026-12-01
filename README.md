@@ -16,7 +16,8 @@
 
 - **Team name:** The Audionator
 - **Members:** Adam Goffinet, Dylan Lynch, Hunter Van Doorn
-- **Topic:** Video and Audio Streaming 
+- **Topic:** Video and Audio Streaming
+- **Moto:** "Dis rip toon"
 
 ## (ii) How to run it
 
