@@ -16,11 +16,12 @@ from audionator.video_session import AdaptiveVideoSession
 
 MEDIA_PREFIX_INIT = "/video/init/"
 MEDIA_PREFIX_SEGMENT = "/video/segment/"
+# Reject impossible browser buffer reports greater than one hour (3600 seconds).
 MAX_BUFFERED_SECONDS = 3600.0
 
 
 def _buffered_seconds(query: str) -> float | None:
-    """Read the player's buffered-ahead seconds from ?buffer=. Missing or invalid values mean unknown."""
+    """Read the browser's requested ahead-buffer, from 0 to 3600 seconds."""
     values = parse_qs(query).get("buffer")
     if not values:
         return None
@@ -28,6 +29,8 @@ def _buffered_seconds(query: str) -> float | None:
         seconds = float(values[0])
     except ValueError:
         return None
+
+    # Negative values and values above 3600 seconds are rejected as invalid data.
     return seconds if 0 <= seconds <= MAX_BUFFERED_SECONDS else None
 
 
@@ -57,6 +60,7 @@ class VideoRequestHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self) -> None:
+        """Route browser requests to HTML, media manifests, init segments, or data segments."""
         parts = urlsplit(self.path)
         path = parts.path
         if path in {"/", "/player"}:
@@ -89,6 +93,8 @@ class VideoRequestHandler(BaseHTTPRequestHandler):
             self._with_session(lambda session: ({}, session.fetch_init(level)))
         elif path.startswith(MEDIA_PREFIX_SEGMENT):
             index_text = path[len(MEDIA_PREFIX_SEGMENT):]
+
+            # Limit the segment number to 1 through 6 digits to reject malformed URLs.
             if not re.fullmatch(r"\d{1,6}", index_text):
                 self._send_text(404, "That video segment does not exist.")
                 return

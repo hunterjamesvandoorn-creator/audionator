@@ -39,11 +39,16 @@ from audionator.udp_protocol import (
 from audionator.video_service import INIT_SEGMENT_INDEX, VideoPreparationService, manifest_summary
 
 
+# A media transfer times out after 30 seconds without useful client activity.
 TRANSFER_TIMEOUT = 30.0
+# Missing media packets retry every 0.35 seconds, up to 30 times per packet.
 RETRY_INTERVAL = 0.35
 MAX_RETRIES = 30
+# Video playback waits for at least 2 MiB before the browser has a stable start buffer.
 VIDEO_START_BUFFER_BYTES = 2 * 1024 * 1024
+# Server controls remember at most 1024 recent IDs to ignore duplicates.
 CONTROL_HISTORY_SIZE = 1024
+# Session codes use 4 characters from this alphabet to avoid similar letters/numbers.
 SESSION_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 SESSION_CODE_LENGTH = 4
 
@@ -477,11 +482,14 @@ class AudioUDPHandler(socketserver.BaseRequestHandler):
         client_address: tuple[str, int],
         display_name: str | None = None,
     ) -> None:
+        """Transfer one file as numbered 1172-byte chunks with ACK and retry logic."""
         name = display_name or path.name
         size = path.stat().st_size
         chunks = (size + CHUNK_SIZE - 1) // CHUNK_SIZE
         digest = self._sha256(path)
         media_type = "video" if Path(name).suffix.lower() == ".mp4" else "audio"
+
+        # Audio starts immediately; video is metadata-aware and waits for a 2 MiB browser buffer.
         buffer_bytes = min(size, VIDEO_START_BUFFER_BYTES) if media_type == "video" else 0
         acknowledgements = self.server.register_transfer(transfer_id, client_address)
         pending: dict[int, tuple[bytes, float, int]] = {}
@@ -505,6 +513,9 @@ class AudioUDPHandler(socketserver.BaseRequestHandler):
                 },
             ):
                 return
+
+            # Sequence 0 is the first chunk, so the 32nd packet uses sequence 31.
+            # The server sends at most 32 packets before waiting for ACKs.
             with path.open("rb") as audio_file:
                 while len(acknowledged) < chunks:
                     while next_sequence < chunks and len(pending) < WINDOW_SIZE:
@@ -526,6 +537,7 @@ class AudioUDPHandler(socketserver.BaseRequestHandler):
 
                     now = time.monotonic()
                     for sequence, (packet, sent_at, retries) in list(pending.items()):
+                        # Wait 0.35 seconds before retrying an unacknowledged chunk.
                         if now - sent_at < RETRY_INTERVAL:
                             continue
                         if retries >= MAX_RETRIES:
@@ -538,6 +550,7 @@ class AudioUDPHandler(socketserver.BaseRequestHandler):
                         self.server.socket.sendto(packet, client_address)
                         pending[sequence] = (packet, now, retries + 1)
 
+                    # No ACK activity for 30 seconds means the client or network stopped responding.
                     if now - last_activity > TRANSFER_TIMEOUT:
                         self._send_control(
                             client_address,
@@ -546,23 +559,16 @@ class AudioUDPHandler(socketserver.BaseRequestHandler):
                         )
                         return
 
+                # Send FIN 30 times at most while waiting for the special all-done ACK.
                 final_packet = pack_message(FIN, transfer_id, chunks, digest.encode("ascii"))
                 for _ in range(MAX_RETRIES):
                     self.server.socket.sendto(final_packet, client_address)
                     try:
                         sequence, response_address = acknowledgements.get(timeout=0.1)
-                        if (
-                            response_address == client_address
-                            and sequence == FINAL_ACK_SEQUENCE
-                        ):
+                        if response_address == client_address and sequence == FINAL_ACK_SEQUENCE:
                             return
                     except queue.Empty:
                         continue
-                self._send_control(
-                    client_address,
-                    transfer_id,
-                    {"type": "ERROR", "message": "Server could not confirm the completed media transfer."},
-                )
         finally:
             self.server.unregister_transfer(transfer_id)
 

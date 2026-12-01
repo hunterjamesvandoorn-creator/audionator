@@ -15,11 +15,14 @@ from typing import Any
 import imageio_ffmpeg
 
 
+# Each media segment is approximately 6 seconds long.
 SEGMENT_SECONDS = 6
+# Audio is encoded at 96 kilobits per second in every video level.
 AUDIO_BITRATE_KBPS = 96
-# H.264 High 4.0 and AAC-LC for every level, so one MSE SourceBuffer can switch levels.
+# H.264 High 4.0 and AAC-LC let one browser source switch among quality levels.
 CODECS = "avc1.640028,mp4a.40.2"
 MANIFEST_NAME = "manifest.json"
+# The initialization segment is identified by index -1 rather than a media segment number.
 INIT_SEGMENT_INDEX = -1
 
 
@@ -36,8 +39,11 @@ class VideoLevel:
 
 
 VIDEO_LEVELS = (
+    # 720p with a maximum video rate of 3000 kbps plus 96 kbps for audio.
     VideoLevel("720p", 720, 3000),
+    # 480p with a maximum video rate of 1200 kbps plus 96 kbps for audio.
     VideoLevel("480p", 480, 1200),
+    # 360p with a maximum video rate of 700 kbps plus 96 kbps for audio.
     VideoLevel("360p", 360, 700),
 )
 
@@ -90,18 +96,22 @@ class VideoPreparationService:
         return prepared.directory / level_id / f"seg{index:05d}.m4s"
 
     def _build(self, source: Path, key: str, directory: Path) -> None:
+        """Build all 720p, 480p, and 360p segments in a temporary cache directory."""
         self.cache_directory.mkdir(parents=True, exist_ok=True)
         temporary_directory = Path(
             tempfile.mkdtemp(prefix=f".{key}-", dir=self.cache_directory)
         )
         try:
+            # Build each rendition separately, including its init.mp4 and .m4s segments.
             for level in VIDEO_LEVELS:
                 level_directory = temporary_directory / level.id
                 level_directory.mkdir()
                 self._encode_level(source, level, level_directory)
+
             durations = _read_segment_durations(temporary_directory / VIDEO_LEVELS[0].id / "index.m3u8")
             if not durations:
                 raise RuntimeError("FFmpeg did not create any video segments.")
+
             manifest = {
                 "name": source.name,
                 "codecs": CODECS,
@@ -112,8 +122,11 @@ class VideoPreparationService:
                     for level in VIDEO_LEVELS
                 ],
             }
-            # The manifest is written last, so a directory without one is always incomplete.
+
+            # Write the manifest last; if it is missing, the cache is treated as incomplete.
             (temporary_directory / MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+
+            # Replace an old cache only after every level and the manifest have been built.
             if directory.exists():
                 shutil.rmtree(directory)
             os.replace(temporary_directory, directory)
@@ -121,6 +134,7 @@ class VideoPreparationService:
             shutil.rmtree(temporary_directory, ignore_errors=True)
 
     def _encode_level(self, source: Path, level: VideoLevel, directory: Path) -> None:
+        """Use FFmpeg to create H.264/AAC 6-second fragmented-MP4 segments for one level."""
         command = [
             self.ffmpeg,
             "-hide_banner",
@@ -145,12 +159,16 @@ class VideoPreparationService:
             "veryfast",
             "-crf",
             "23",
+
+            # Limit bitrate for the selected level while allowing a 2x buffer window.
             "-maxrate",
             f"{level.maxrate_kbps}k",
             "-bufsize",
             f"{level.maxrate_kbps * 2}k",
             "-pix_fmt",
             "yuv420p",
+
+            # Start a key frame every 6 seconds so each segment begins independently.
             "-force_key_frames",
             f"expr:gte(t,n_forced*{SEGMENT_SECONDS})",
             "-c:a",

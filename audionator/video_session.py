@@ -13,13 +13,20 @@ INIT_INDEX = -1
 MANIFEST_TIMEOUT = 1800.0
 SEGMENT_TIMEOUT = 60.0
 LOSS_LIMIT = 0.05
+# Packet loss above 5% makes the network connection look unhealthy.
 SMOOTHING = 0.5
+# Throughput uses a 50/50 average between the newest sample and the previous average.
 UPGRADE_STREAK = 3
+# The quality may increase after three good segments in a row.
 UPGRADE_HEADROOM = 1.25
+# Before upgrading, the measured speed must be at least 25% above the next level's bitrate.
 START_LEVEL_INDEX = 0
+# The quality policy starts at the first level, which is the highest-quality level.
 TRAFFIC_WINDOW_SECONDS = 3.0
 BUFFER_LOW_SECONDS = 8.0
+# Fewer than 8 seconds of buffered video is considered a low buffer.
 FIT_FRACTION = 0.8
+# Choose a quality that uses no more than 80% of the measured throughput.
 SIMULATED_LINK_BPS = 10_000_000
 MAX_CONGESTION_PERCENT = 95
 SUMMARY_KEYS = (
@@ -39,7 +46,12 @@ def validate_congestion(percent: Any) -> int:
 
 
 class QualityPolicy:
-    """Chooses the rendition for the next segment. Levels are ordered best first."""
+    """Chooses a video quality from throughput, packet loss, and buffer size.
+
+    The quality levels are stored from highest quality to lowest quality.
+    The current index starts at the highest quality and normally moves toward
+    lower-quality levels when the network is struggling.
+    """
 
     def __init__(self, levels: list[dict[str, Any]]) -> None:
         if not levels:
@@ -81,29 +93,72 @@ class QualityPolicy:
         loss_ratio: float,
         buffered_seconds: float | None = None,
     ) -> None:
-        """Feed one finished media segment into the policy. Only auto mode changes the level."""
+        """Update the network measurements and possibly change the next video quality.
+
+        A completed segment provides two main measurements:
+        - throughput is the transferred bytes multiplied by 8 and divided by transfer time;
+        - loss_ratio is missed UDP packets divided by all UDP packets used for the segment.
+
+        A 720p-to-360p example: if 1,500,000 bytes arrive in 1.5 seconds,
+        throughput is about 8 Mbps. The result is smoothed with the previous
+        throughput by giving both values 50% weight.
+
+        Auto mode lowers quality immediately when throughput is below the current
+        bitrate or packet loss is above 5%. If less than 8 seconds are buffered,
+        it may also skip directly to a quality that fits the measured speed.
+
+        Quality increases only after 3 good segments in a row, and only when the
+        measured throughput is at least 25% above the next level's bitrate.
+
+        5% packet-loss threshold
+        50/50 throughput smoothing
+        8-second low-buffer threshold
+        80% throughput fitting rule
+        3-good-segment upgrade streak
+        25% upgrade headroom
+        """
+        # Calculate this segment's download speed in bits per second.
         sample = received_bytes * 8 / max(seconds, 1e-3)
+
+        # Smooth throughput so one unusually fast or slow segment does not change
+        # the quality too quickly. Each new average is 50% old and 50% new.
         if self.throughput is None:
             self.throughput = sample
         else:
             self.throughput = SMOOTHING * sample + (1 - SMOOTHING) * self.throughput
+
+        # Manual quality mode always keeps the selected level fixed.
         if self.mode != AUTO:
             return
 
+        # The network is struggling if the current level needs more speed than it
+        # received, or if more than 5% of packets for the segment were lost.
         struggling = (
             self.throughput < self.levels[self.current]["bandwidth"] or loss_ratio > LOSS_LIMIT
         )
         if struggling:
+            # A failure resets the streak needed for a later quality increase.
             self._good_streak = 0
+
+            # Normally move down exactly one level. The index numbers increase
+            # as quality gets lower, with 0 being the highest quality.
             step = self.current + 1
+
+            # With fewer than 8 seconds buffered, jump to the lowest level that
+            # fits 80% of the measured throughput instead of moving down slowly.
             if buffered_seconds is not None and buffered_seconds < BUFFER_LOW_SECONDS:
                 step = max(step, self._fit_index())
+
             self.current = min(step, len(self.levels) - 1)
             return
 
+        # Three healthy segments are required before the quality can increase.
         self._good_streak += 1
         if self.current > 0 and self._good_streak >= UPGRADE_STREAK:
             higher = self.levels[self.current - 1]["bandwidth"]
+
+            # Upgrade only if measured throughput has 25% extra room above the
+            # next, better-quality level's bitrate.
             if self.throughput > higher * UPGRADE_HEADROOM:
                 self.current -= 1
                 self._good_streak = 0

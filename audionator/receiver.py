@@ -44,8 +44,9 @@ from audionator.udp_protocol import (
 )
 
 
-# Limit the deduplication history and keep latency measurements compact.
+# Keep only the newest 1024 control IDs to recognize duplicate server commands.
 CONTROL_HISTORY_SIZE = 1024
+# Keep at most 60 recent heartbeat samples for average and maximum latency.
 LATENCY_WINDOW_SIZE = 60
 
 
@@ -375,12 +376,12 @@ class AudioReceiver:
         transfer_id: bytes = bytes(16),
         failure_message: str = "Server did not respond.",
     ) -> None:
-        """Queue a reliable control packet and send it once immediately."""
+        """Send a reliable control request once and retain it for retries."""
         sock = self._socket
         if not sock or not self._server_address:
             raise RuntimeError("Connect to an audio server first.")
         with self._control_lock:
-            # Every control packet gets a unique ID and a pending-retry record.
+            # Assign a unique control ID and remember the packet until a CONTROL_ACK arrives.
             control_id = next(self._control_ids)
             packet = pack_message(CONTROL, transfer_id, control_id, encode_control(message))
             self._pending_controls[control_id] = _PendingControl(
@@ -393,7 +394,7 @@ class AudioReceiver:
         sock.sendto(packet, self._server_address)
 
     def _retransmit_controls(self) -> None:
-        """Retry overdue control packets until acknowledged or exhausted."""
+        """Retry control packets every 0.35 seconds, at most 30 attempts."""
         sock = self._socket
         if sock is None or not self._server_address:
             return
@@ -402,7 +403,7 @@ class AudioReceiver:
         failed: list[_PendingControl] = []
         with self._control_lock:
             for control_id, pending in list(self._pending_controls.items()):
-                # Keep retry timing and maximum-attempt checks under the control lock.
+                # Do not resend a packet before 0.35 seconds have passed.
                 if now - pending.sent_at < CONTROL_RETRY_INTERVAL:
                     continue
                 if pending.retries >= CONTROL_MAX_RETRIES:
@@ -418,13 +419,13 @@ class AudioReceiver:
             self._control_failed(pending)
 
     def _service_heartbeat(self) -> None:
-        """Send periodic heartbeats and report when server replies stop arriving."""
+        """Send a heartbeat every second and mark the server lost after 5 seconds."""
         sock = self._socket
         if sock is None or not self._server_address:
             return
         now = time.monotonic()
         if now - self._last_heartbeat_sent >= HEARTBEAT_INTERVAL:
-            # Send one heartbeat counter and remember the send time for latency.
+            # Each heartbeat has an increasing sequence number for round-trip matching.
             self._last_heartbeat_sent = now
             self._heartbeat_sequence += 1
             self._heartbeat_sent_at = {
@@ -437,7 +438,7 @@ class AudioReceiver:
                 pack_message(HEARTBEAT, sequence=self._heartbeat_sequence),
                 self._server_address,
             )
-        # Emit a lost-contact event once, until a heartbeat is acknowledged.
+        # Acknowledge only once: later heartbeats keep the connection in restored state.
         if not self._connection_lost and now - self._last_heartbeat_reply > HEARTBEAT_TIMEOUT:
             self._connection_lost = True
             self.events.put(("connection_lost", {"message": "Lost contact with the server."}))
@@ -634,7 +635,7 @@ class AudioReceiver:
         state["temporary_path"].unlink(missing_ok=True)
 
     def _write_chunk(self, state: dict[str, Any], sequence: int, payload: bytes) -> None:
-        """Write one validated chunk and advance contiguous downloadable bytes."""
+        """Write a valid chunk at its exact offset and update the contiguous stream prefix."""
         if not 0 <= sequence < state["chunks"]:
             return
         expected_length = min(
@@ -644,22 +645,27 @@ class AudioReceiver:
         if len(payload) != expected_length:
             return
         with self._condition:
-            # Ignore errors, completed transfers, and retransmitted chunk sequences.
+            # Ignore repeated chunks and data that arrives after transfer completion.
             if state["error"] or state["complete"] or sequence in state["received"]:
                 return
             stream = state["stream"]
+
+            # Sequence 0 starts at byte 0, sequence 1 starts after one chunk, and so on.
             stream.seek(sequence * state["chunk_size"])
             stream.write(payload)
             stream.flush()
             state["received"].add(sequence)
-            # A gap is counted once, when a later sequence first arrives past it.
+
+            # Count a sequence gap for packet-loss reporting when a later chunk arrives.
             if sequence > state["highest_sequence"]:
                 self._loss_packets += sequence - state["highest_sequence"]
                 self._loss_missed += sequence - state["highest_sequence"] - 1
                 state["highest_sequence"] = sequence
+
+            # MP3 streaming may use only this contiguous prefix, even if later chunks
+            # arrived out of order. Sequence gaps stop the available prefix here.
             while state["next_contiguous_chunk"] in state["received"]:
                 state["next_contiguous_chunk"] += 1
-            # Streaming readers can use only this contiguous prefix, not hole-filled bytes.
             state["available_bytes"] = min(
                 state["next_contiguous_chunk"] * state["chunk_size"],
                 state["size"],

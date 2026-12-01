@@ -9,10 +9,9 @@ from typing import Protocol
 # TransferSnapshot carries the downloaded file path and current transfer state.
 from audionator.receiver import TransferSnapshot
 
-# A read waits up to 30 seconds for at least the next requested byte to arrive.
-# Retried reads handle a brief window where the partial file is renamed to a
-# final MP3 path while this streaming reader already has a snapshot.
+# One read waits at most 30 seconds for the next contiguous MP3 bytes.
 STREAM_WAIT_SECONDS = 30.0
+# A read can retry 3 times to handle a short rename between .part and final .mp3.
 MAX_READ_ATTEMPTS = 3
 
 
@@ -48,44 +47,36 @@ class StreamingAudioFile:
         return self._size
 
     def read(self, size: int | None = -1) -> bytes:
-        # Stop immediately once the logical end of the known track is reached.
+        """Read available MP3 bytes, waiting until 30 seconds maximum per attempt."""
+        # Returning 0 remaining bytes reports the logical end of the track.
         remaining = self._size - self._position
         if remaining <= 0:
             return b""
 
-        # A negative or omitted size reads to the track end; a positive size
-        # reads at most that many bytes and never exceeds the expected size.
+        # A negative size means read to the end; a positive size is limited to the remaining bytes.
         wanted = remaining if size is None or size < 0 else min(size, remaining)
 
-        # Retrying also covers the short rename race between .part and final MP3.
         for _ in range(MAX_READ_ATTEMPTS):
-            # Wait for at least one byte at or after the current cursor position.
+            # Ask the receiver for a contiguous prefix containing the next requested byte.
             snapshot = self._source.wait_for_transfer_bytes(
                 self._transfer_id, self._position + 1, timeout=STREAM_WAIT_SECONDS
             )
-            # A missing snapshot, receiver error, or missing path ends this read.
             if snapshot is None or snapshot.error or snapshot.path is None:
                 return b""
 
-            # Never expose more than the transfer metadata says belongs to this track.
+            # Do not read beyond the total MP3 size or beyond the contiguous download prefix.
             available = min(snapshot.available_bytes, self._size)
             try:
-                # Open per read and close immediately so the receiver can safely
-                # rename the partial file or replace it with the final MP3 path.
                 with snapshot.path.open("rb") as source:
-                    source.seek(self._position) # Start reading exactly at the logical stream cursor.
-
-                    # Read only currently available bytes and never the caller's
-                    # full requested range if it extends beyond the download.
+                    source.seek(self._position)
                     data = source.read(min(wanted, available - self._position))
             except (FileNotFoundError, PermissionError):
                 continue
 
-            # Advance the cursor by the number of bytes actually delivered.
             self._position += len(data)
             return data
 
-        # Give up after the bounded rename/read retry window.
+        # Stop after 3 failed rename/read attempts instead of blocking indefinitely.
         return b""
 
     # SEEK_SET interprets offset relative to the beginning of the track.
