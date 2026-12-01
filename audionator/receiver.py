@@ -119,6 +119,9 @@ class AudioReceiver:
         # Count missing and received packet sequence gaps for the UI.
         self._loss_missed = 0
         self._loss_packets = 0
+        # Keep a short packet trace for the developer-tools display.
+        self._packet_trace: deque[dict[str, Any]] = deque(maxlen=40)
+        self._packet_trace_lock = threading.Lock()
 
     @property
     def is_running(self) -> bool:
@@ -438,6 +441,7 @@ class AudioReceiver:
                 pack_message(HEARTBEAT, sequence=self._heartbeat_sequence),
                 self._server_address,
             )
+            self._trace_packet("out", "HEARTBEAT", self._heartbeat_sequence, bytes(16))
         # Acknowledge only once: later heartbeats keep the connection in restored state.
         if not self._connection_lost and now - self._last_heartbeat_reply > HEARTBEAT_TIMEOUT:
             self._connection_lost = True
@@ -459,6 +463,21 @@ class AudioReceiver:
             if len(self._seen_controls) > CONTROL_HISTORY_SIZE:
                 self._seen_controls.popitem(last=False)
             return True
+
+    def packet_trace(self) -> list[dict[str, Any]]:
+        """Return recent UDP packet activity for developer diagnostics."""
+        with self._packet_trace_lock:
+            return [dict(event) for event in reversed(self._packet_trace)]
+
+    def _trace_packet(self, direction: str, kind: str, sequence: int, transfer_id: bytes) -> None:
+        """Store one packet event in a newest-first developer trace."""
+        with self._packet_trace_lock:
+            self._packet_trace.append({
+                "direction": direction,
+                "kind": kind,
+                "sequence": sequence,
+                "transfer": transfer_id.hex()[:8],
+            })
 
     def _receive_loop(self) -> None:
         """Keep retransmitting, heartbeating, and handling UDP packets until stopped."""
@@ -497,9 +516,11 @@ class AudioReceiver:
             # Remove the acknowledged control request, but do not emit a UI event.
             with self._control_lock:
                 self._pending_controls.pop(sequence, None)
+            self._trace_packet("in", "CONTROL_ACK", sequence, transfer_id)
             return
         if kind == HEARTBEAT_ACK:
             # Measure round-trip latency and mark the connection healthy again.
+            self._trace_packet("in", "HEARTBEAT_ACK", sequence, transfer_id)
             now = time.monotonic()
             self._last_heartbeat_reply = now
             sent_at = self._heartbeat_sent_at.pop(sequence, None)
@@ -554,9 +575,12 @@ class AudioReceiver:
 
         if kind == DATA:
             # Write a valid chunk and acknowledge the sequence to the server.
+            self._trace_packet("in", "DATA", sequence, transfer_id)
             self._write_chunk(state, sequence, payload)
             sock.sendto(pack_message(ACK, transfer_id, sequence), address)
+            self._trace_packet("out", "ACK", sequence, transfer_id)
         elif kind == FIN:
+            self._trace_packet("in", "FIN", sequence, transfer_id)
             self._finish_transfer(transfer_id, sequence, payload, address)
 
     def _start_transfer(self, transfer_id: bytes, message: dict[str, Any]) -> None:

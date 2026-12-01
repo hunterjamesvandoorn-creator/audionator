@@ -541,6 +541,10 @@ class AudionatorAPI:
             "developer_mode": self.developer_mode,
             "traffic": self.traffic.status() if self.traffic else None,
             "congestion": {"percent": self.congestion_percent, "link_bps": SIMULATED_LINK_BPS},
+            "packet_trace": (
+                self.receiver.packet_trace()
+                + (self.video_session.receiver.packet_trace() if self.video_session else [])
+            ),
         }
 
     def set_developer_mode(self, enabled: bool) -> dict[str, Any]:

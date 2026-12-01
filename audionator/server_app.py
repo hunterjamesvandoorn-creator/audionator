@@ -9,14 +9,16 @@ from audionator.server import run_udp_server
 
 def default_music_directory() -> Path:
     if getattr(sys, "frozen", False):
+        # The executable's folder remains stable after the client and server restart.
         return Path(sys.executable).resolve().parent / "music"
-    return Path(__file__).resolve().parent / "music"
+    return Path(__file__).resolve().parents[1] / "music"
 
 
 def default_video_directory() -> Path:
     if getattr(sys, "frozen", False):
+        # Keep MP4 media outside the PyInstaller temporary extraction folder.
         return Path(sys.executable).resolve().parent / "videos"
-    return Path(__file__).resolve().parent / "videos"
+    return Path(__file__).resolve().parents[1] / "videos"
 
 
 def main() -> None:

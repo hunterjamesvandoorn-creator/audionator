@@ -156,10 +156,32 @@ Video follows a related but distinct flow: the client requests a `MANIFEST`, the
 
 Use this same list as the team's presentation checklist.
 
-- **UDP media streaming:** the server sends MP3 chunks and MP4 video segments over UDP; start the server, then connect a client and choose media in **Music** or **Videos**.
-- **Playback while receiving:** choose an MP3 in **Music** to start playback after its initial buffer while the rest downloads, or play an MP4 in **Videos** as additional video segments arrive.
-- **Sequence numbers and timing:** UDP packet headers carry sequence numbers and timestamps; their behavior is described in Section (iv), and playback progress is visible in the audio and video players.
-- **Visible loss or lateness measurement:** in **Connect**, open **Show more details** and select **Packet loss** or **Latency** to view the connection-history graph; the **Videos** screen also shows current traffic and buffering status.
+### Adam Goffinet
+
+- **Desktop app and media library:** the pywebview-based desktop interface with HTML, CSS, JavaScript, music, video, and session views.
+- **Packet-loss display:** Connect shows missing and duplicate chunk tracking in the packet-loss graph.
+- **Average and maximum latency display:** Connect shows heartbeat round-trip latency using a 60-sample latency window.
+- **Visible latency and packet graphs:** the connection-history panel shows packet loss and latency over time.
+- **Pleasing UI:** the desktop interface includes the logo, boot screen, graphs, audio dock, video player, and mini players.
+- **README and project cleanup:** the project documentation and repository folders are organized and can be used to run or inspect the system.
+
+### Dylan Lynch
+
+- **Audio streaming:** select an MP3 in Music to receive it over UDP, start after the initial buffer, seek, and continue downloading.
+- **Video streaming:** select an MP4 in Videos to receive adaptive 720p, 480p, and 360p fragmented-MP4 segments.
+- **Join and leave sessions:** create or join a four-character session code and leave an existing listening session.
+- **Multiple simultaneous clients:** the UDP server supports multiple receivers connected at the same time.
+- **Listening-session playback:** the host controls the current track or video while joined clients mirror host playback.
+- **Adaptive stream quality:** throughput, packet loss, congestion, and buffered video are used to choose the next quality level.
+- **Network interruption handling:** the client reports lost and restored server connections and handles transfer recovery.
+
+### Hunter Van Doorn
+
+- **Packet retransmission:** unacknowledged control and media packets are retried until acknowledged or exhausted.
+- **Heartbeat and disconnect detection:** heartbeat and heartbeat-acknowledgment packets generate lost and recovered connection events.
+- **Download-speed graph:** download history can be viewed across 30-second to one-hour time windows.
+- **Audio and video buffering:** MP3 playback waits for an initial audio buffer, while video buffers receive additional media segments.
+- **Visible buffer position:** the browser and audio timelines show downloaded or buffered playback position.
 
 ## (vi) Things that don't work or aren't perfect.
 
