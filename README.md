@@ -1,72 +1,248 @@
 # Audionator
 
-The GitHub Pages site is a static UI preview. Raw UDP is not available to web pages, so audio sharing runs in the separate Windows server and client apps.
+<div align="center">
 
-The standalone Windows `.exe` files bundle Python and the application packages, so users do not need to install Python or run `pip install`. The following requirements apply only when running from Python source or building the apps. Video playback uses the Microsoft Edge WebView2 Runtime, which may need to be installed separately on older Windows systems.
+<img src="assets/audionator-icon.png" alt="Audionator" width="128">
 
-## Python source requirements
+### Shared music and video, straight across your local network
 
-- Python 3.10 or later
-- `pygame` for MP3 playback and `mutagen` for track duration and seeking in the client
-- `pywebview` and Microsoft Edge WebView2 Runtime for the desktop client window and built-in video player
-- `imageio-ffmpeg` (bundled FFmpeg) for preparing MP4 files into adaptive video segments on the server
+![Windows](https://img.shields.io/badge/platform-Windows-7b2ff7?style=for-the-badge&logo=windows&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10+-7b2ff7?style=for-the-badge&logo=python&logoColor=white)
+[![Protocol](https://img.shields.io/badge/transport-Reliable_UDP-9d4edd?style=for-the-badge)](#networking)
 
-## Build standalone Windows apps
+</div>
 
-On the Windows development computer, double-click `build-windows.bat` in this project folder:
+Audionator is a local-network media server and desktop receiver for Windows. A server shares MP3 audio and MP4 video, while clients browse the library, stream music, play video, and synchronize listening sessions.
 
-It builds two standalone apps in the project root:
+It uses reliable UDP transfers for media and acknowledgements, no account system, and no public service. Use it only on a trusted LAN.
 
-- `Audionator.exe` is the client. Copy it to a receiving computer and double-click it; that computer does not need Python installed. The app window and built-in video player use Microsoft Edge WebView2. Settings includes the Mac-D easter egg with its bundled photo and Crab Rave music.
-- `AudionatorServer.exe` is the media server. Put it beside a `music` folder containing MP3 files and a `videos` folder containing MP4 files, then double-click it. Its console window stays open while the server is running; close that window to stop the server. Audio and video both use UDP port `5005`.
+---
 
-The server computer does not need Python installed either. Windows Firewall may ask to allow the server; permit it on **Private networks only** for UDP port `5005`. The server and client should be used only on a trusted local network.
+## Features
 
-Received MP3 files are saved under `%LOCALAPPDATA%\Audionator\received`. Use **Open folder** in the client to find them.
+- Stream MP3 files as soon as enough of a track has downloaded
+- Resume playback and seek through tracks
+- Share adaptive MP4 video in 720p, 480p, and 360p
+- Switch video quality automatically or lock it manually
+- Browse and receive media through a native Windows desktop interface
+- Create or join synchronized listening sessions with a four-character code
+- Keep host playback controls synchronized for every session member
+- Run a live traffic/developer simulation for testing network behavior
+- Inspect download and connection history graphs
+- Use standalone Windows executables without installing Python
 
-To run the client from Python instead of using the standalone app, install its dependencies:
+## Quick start: Windows executables
 
-```powershell
-python -m pip install -r requirements.txt
+The repository includes prebuilt applications:
+
+| File | Purpose |
+| --- | --- |
+| `Audionator.exe` | Desktop client for receiving and playing media |
+| `AudionatorServer.exe` | Media server console |
+
+### Start the server
+
+1. Place the server executable where you keep the media.
+2. Create these folders beside `AudionatorServer.exe`:
+
+   ```text
+   AudionatorServer.exe
+   music\
+   videos\
+   ```
+
+3. Put `.mp3` files in `music\`.
+4. Put `.mp4` files in `videos\`.
+5. Double-click `AudionatorServer.exe`.
+
+Windows may request firewall access. Allow the server on **Private networks** for UDP port `5005`.
+
+The server prints its listening address and leaves a console window open. Close the window to stop it.
+
+### Start the client
+
+1. Copy `Audionator.exe` to the receiving Windows computer.
+2. Double-click it.
+3. Open **Connect** and enter the server computer's LAN IPv4 address.
+4. Use port `5005`, then connect.
+
+The client remembers the last host and port. Received MP3 files are stored at:
+
+```text
+%LOCALAPPDATA%\Audionator\received
 ```
+
+Use **Open folder** in the client to view downloads.
 
 ## Run from Python
 
-1. Put `.mp3` files in the root `music` folder and `.mp4` files in the root `videos` folder.
-2. Start the server:
+### Requirements
 
-   ```powershell
-   python -m audionator.server --udp --library .\music --video-library .\videos
-   ```
+- Windows 10 or later
+- Python 3.10+
+- Microsoft Edge WebView2 Runtime
+- FFmpeg support is supplied by `imageio-ffmpeg`
 
-3. In a second terminal, start the receiving client:
+Create a virtual environment and install the runtime dependencies:
 
-   ```powershell
-   python -m audionator.client
-   ```
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
-4. Enter the server computer's address (`127.0.0.1` only when client and server are on the same computer) and select **Connect**. The client remembers the last server on that device. Browse **Music** and play a track, or open **Videos** and choose a video to play inline in the same window. Video starts after a short buffer and continues receiving over UDP. In **Settings**, the Mac-D button asks for two confirmations before revealing the bundled photo and automatically starting the bundled Crab Rave music. Use **Stop music** to stop it.
+### Start the server
 
-Received MP3 tracks are saved to `received`. MP4 files remain on the server.
-
-Video is prepared on the server as an adaptive HLS-style ladder of fragmented MP4 segments (6 seconds each) at 720p, 480p, and 360p. Preparation starts in the background when the server starts, so the first play of a video is usually quick; prepared levels are cached and reused on later runs. The client selects a level for each segment automatically based on throughput and packet loss, and the **Quality** menu in the player lets you lock a level or return to **Auto**. A traffic meter shows the recent receive rate. Video packets are retransmitted if lost, and playback pauses to buffer if the connection falls behind.
-
-## Use another device on your local network
-
-Start the server on the computer that has the MP3 and MP4 files, binding it to the network:
+Create `music` and `videos` folders in the project root, then run:
 
 ```powershell
 python -m audionator.server --udp --host 0.0.0.0 --port 5005 --library .\music --video-library .\videos
 ```
 
-If Windows Firewall prompts you, allow the server on **Private networks only** for UDP port `5005`. All media packets and acknowledgements use this same port. In the client, enter the server computer's local IPv4 address (find it with `ipconfig`) and port `5005`.
+From another terminal on the server computer, find the LAN address with:
 
-MP3 files transfer as numbered UDP chunks, retry missing chunks, and verify the completed file with SHA-256 before playback. The client includes a seek slider with elapsed and total time. Audio playback begins after the whole track arrives. MP4 video is transcoded by FFmpeg into the three quality levels above and each segment is requested over UDP as a reliable transfer; the browser player (Media Source Extensions) begins after a short buffer and pauses if it needs more data. Prepared segments are cached under `%LOCALAPPDATA%\AudionatorServer\video_cache` on Windows (`video_cache` beside the source code elsewhere). Each video uses roughly three renditions of its size, and startup encoding time grows with the library. Delete that folder to reclaim space; it is rebuilt on demand. The prototype has no authentication or encryption: use it only on a trusted local network, not the public internet.
+```powershell
+ipconfig
+```
 
-## UI preview
+Then start the client:
 
-Run `python -m audionator.server` and open [http://127.0.0.1:8000](http://127.0.0.1:8000) to view the static browser preview.
+```powershell
+python -m audionator.client
+```
 
-pleas fix me github
+For a local client/server test, enter `127.0.0.1`.
 
-MAKE IT PURPLE
+### Static UI preview
+
+To view only the browser preview, with no UDP media server:
+
+```powershell
+python -m audionator.server
+```
+
+Open `http://127.0.0.1:8000/`.
+
+The preview can also be hosted from the `docs` folder through GitHub Pages or any static web server.
+
+## Listening sessions
+
+Audionator can keep multiple clients synchronized:
+
+- The host creates a session and receives a four-character code.
+- Other clients enter that code to join.
+- The host chooses and controls the active audio or video.
+- Members follow host playback and leave the session at any time.
+
+Session playback is separate from local connection settings and is intended for trusted participants on the same Audionator server.
+
+## Audio behavior
+
+MP3 requests are transferred in numbered UDP chunks. The receiver:
+
+- Retries missing chunks
+- Reassembles the transfer
+- Verifies the downloaded file with SHA-256
+- Starts playback after a short buffer
+- Saves the track under the received-media directory
+- Stores and restores playback position
+- Supports pause, replay, resume, and seeking
+
+Downloading or playing files is not supported while an active transfer is unfinished.
+
+## Video behavior
+
+The server prepares MP4 files as three adaptive levels:
+
+| Level | Resolution | Approximate video ceiling |
+| --- | --- | --- |
+| 720p | 720 pixels tall | 3000 kbps |
+| 480p | 480 pixels tall | 1200 kbps |
+| 360p | 360 pixels tall | 700 kbps |
+
+Each level uses six-second fragmented MP4 segments and H.264/AAC codecs. Preparation happens in the background when the server starts, while clients can begin playback during preparation.
+
+The client:
+
+- Requests segments through reliable UDP
+- Automatically adapts between qualities
+- Pauses to buffer when playback falls behind
+- Allows manual Auto, 720p, 480p, or 360p selection
+- Shows receive-rate and traffic information
+- Retransmits lost video packets
+
+MP4 sources remain on the server; prepared renditions are cached locally.
+
+Windows cache location:
+
+```text
+%LOCALAPPDATA%\AudionatorServer\video_cache
+```
+
+Other environments cache prepared video beside the source code in `video_cache/`. Delete the cache to reclaim space; it will be rebuilt automatically.
+
+## Networking
+
+Audionator is designed for a trusted local network.
+
+- Default UDP port: `5005`
+- Audio, video, acknowledgements, heartbeat, and session controls use UDP
+- The desktop client serves video fragments locally through a loopback HTTP server
+- No authentication or encryption is provided
+- Do not expose the server directly to the public internet
+
+For a client on another device, enter the server computer's private IPv4 address. On Windows, find it with `ipconfig`.
+
+If no connection appears:
+
+1. Confirm both computers use the same LAN.
+2. Confirm the server is listening on `0.0.0.0:5005`.
+3. Allow the server through Windows Firewall on Private networks.
+4. Confirm the client address and port.
+5. Check that no VPN or network isolation setting is blocking UDP.
+
+## Build standalone executables
+
+On Windows, run:
+
+```powershell
+.\build-windows.bat
+```
+
+The build script:
+
+1. Installs `requirements-build.txt`
+2. Builds `Audionator.exe`
+3. Builds `AudionatorServer.exe`
+4. Places both executables in the repository root
+
+You can also use PyInstaller directly from an activated build environment:
+
+```powershell
+python -m pip install -r requirements-build.txt
+python -m PyInstaller --noconfirm --clean --distpath "." --workpath "build\pyinstaller-client" "build\Audionator.spec"
+python -m PyInstaller --noconfirm --clean --distpath "." --workpath "build\pyinstaller-server" "build\AudionatorServer.spec"
+```
+
+The standalone executables require Edge WebView2 on the receiving Windows computer.
+
+## Tests
+
+Run the test suite from the project root:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+The suite covers UDP transfers, audio streaming, video sessions and streams, playback progress, traffic simulation, download meters, and multi-client behavior.
+
+## Project layout
+
+```text
+audionator/       Python server, client, UDP protocol, and media components
+assets/           Icons and bundled easter-egg media
+docs/             Static GitHub Pages UI preview
+tests/            Python unittest suite
+videos/           Optional source MP4 library
+music/            Optional source MP3 library (source-run and server layouts)
+```
